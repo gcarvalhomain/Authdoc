@@ -92,6 +92,12 @@ dotnet ef migrations add <PascalCaseName> --project Authdoc --output-dir Src/Dat
 
 Read the generated migration before the commit, and never edit a migration that was already applied.
 
+### Retry on temporary errors
+
+The production database is on the Azure SQL free offer, which pauses after 60 minutes without use. The first request after a pause waits while it wakes up, which can take about a minute. To handle that, `Program.cs` turns on `EnableRetryOnFailure`: when SQL Server returns a temporary error, EF Core waits and tries again, up to 6 times with a delay of at most 30 seconds. A request can therefore wait about a minute before it fails for good.
+
+With the retry on, EF Core refuses a transaction opened with `BeginTransactionAsync` unless the work runs inside `Database.CreateExecutionStrategy().ExecuteAsync(...)`. `UserService` does this for changing a role and deleting a user. Any new code that opens its own transaction must do the same, or it returns 500 on SQL Server. The in-memory test database has no retry, so the tests do not catch this.
+
 ## Tests
 
 ```bash

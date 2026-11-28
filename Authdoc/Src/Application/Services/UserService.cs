@@ -86,7 +86,12 @@ public class UserService
     }
 
     // Same idea as UpdateAsync: the user comes back with the result.
-    public async Task<(ChangeRoleResult Result, UserResponse? User)> ChangeRoleAsync(Guid id, UserRole role)
+    public Task<(ChangeRoleResult Result, UserResponse? User)> ChangeRoleAsync(Guid id, UserRole role)
+    {
+        return RunInExecutionStrategyAsync(() => ChangeRoleOnceAsync(id, role));
+    }
+
+    private async Task<(ChangeRoleResult Result, UserResponse? User)> ChangeRoleOnceAsync(Guid id, UserRole role)
     {
         await using var transaction = await BeginTransactionIfRelationalAsync(); // It keeps the admin count and the change together, so two admins cannot remove each other.
         var user = await _context.Users.FirstOrDefaultAsync(user => user.Id == id);
@@ -118,7 +123,12 @@ public class UserService
         return (ChangeRoleResult.Success, UserResponse.From(user));
     }
 
-    public async Task<DeleteUserResult> DeleteAsync(Guid id)
+    public Task<DeleteUserResult> DeleteAsync(Guid id)
+    {
+        return RunInExecutionStrategyAsync(() => DeleteOnceAsync(id));
+    }
+
+    private async Task<DeleteUserResult> DeleteOnceAsync(Guid id)
     {
         await using var transaction = await BeginTransactionIfRelationalAsync(); // Same reason as in ChangeRoleAsync.
         var user = await _context.Users.FirstOrDefaultAsync(user => user.Id == id);
@@ -142,6 +152,29 @@ public class UserService
         await CommitIfStartedAsync(transaction); // Same reason as in ChangeRoleAsync.
 
         return DeleteUserResult.Deleted;
+    }
+
+    // With EnableRetryOnFailure (Program.cs), EF Core refuses a transaction that we open ourselves,
+    // unless the work runs inside its execution strategy. Then, when a try fails with a temporary
+    // database error, the strategy runs the whole block again, transaction included.
+    // Do not remove this wrapper: without it, changing a role or deleting a user returns 500 on SQL Server.
+    private Task<T> RunInExecutionStrategyAsync<T>(Func<Task<T>> operation)
+    {
+        var strategy = _context.Database.CreateExecutionStrategy();
+        var isRetry = false;
+        return strategy.ExecuteAsync(async () =>
+        {
+            // A failed try can leave changed entities in memory (for example a user with the new role
+            // but not saved). Clearing them makes the next try read everything again from the database.
+            // The first try keeps them, so the normal path works as before.
+            if (isRetry)
+            {
+                _context.ChangeTracker.Clear();
+            }
+
+            isRetry = true;
+            return await operation();
+        });
     }
 
     // The InMemory test database has no transactions, so there it runs without one.
