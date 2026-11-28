@@ -1,12 +1,12 @@
-import { apiRequest } from './client.ts'
-import { authRequest } from './session.ts'
+import { apiRequest } from '../../api/client.ts'
+import { authRequest } from '../../api/session.ts'
 import type {
   ChangePasswordRequest,
   LoginRequest,
   LoginResponse,
   RegisterUserRequest,
   UserResponse,
-} from './types.ts'
+} from '../../api/types.ts'
 
 // One function per call of /api/auth, so a page does not repeat the path and the method.
 

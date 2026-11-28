@@ -1,4 +1,4 @@
-import { ApiError } from './client.ts'
+import { ApiError } from '../../api/client.ts'
 
 export const sessionEnded ='Your session has ended. Please sign in again.'
 // The API gives the same answer for a deleted document and for a document

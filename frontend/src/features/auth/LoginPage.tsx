@@ -1,19 +1,19 @@
 import { useState, type SubmitEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router'
-import { login } from '../api/auth.ts'
-import { sessionEnded } from '../api/errorMessages.ts'
+import { login } from './api.ts'
+import { sessionEnded } from '../../shared/errors/errorMessages.ts'
 import {
   emptyFormErrors,
   hasFormErrors,
   toFormErrors,
   type FieldByCode,
   type FormErrors,
-} from '../api/formErrors.ts'
-import { useAuth } from '../auth/AuthContext.ts'
-import Alert from '../shared/Alert.tsx'
-import Button from '../shared/Button.tsx'
-import Input from '../shared/Input.tsx'
-import PageLayout from '../shared/PageLayout.tsx'
+} from '../../shared/errors/formErrors.ts'
+import { useAuth } from './AuthContext.ts'
+import Alert from '../../shared/ui/Alert.tsx'
+import Button from '../../shared/ui/Button.tsx'
+import Input from '../../shared/ui/Input.tsx'
+import PageLayout from '../../shared/ui/PageLayout.tsx'
 import type { PasswordChangedState } from './ChangePasswordPage.tsx'
 import './AuthPage.css'
 

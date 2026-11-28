@@ -1,17 +1,17 @@
 import { useState, type SubmitEvent } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router'
-import { register } from '../api/auth.ts'
+import { register } from './api.ts'
 import {
   emptyFormErrors,
   toFormErrors,
   type FieldByCode,
   type FormErrors,
-} from '../api/formErrors.ts'
-import { useAuth } from '../auth/AuthContext.ts'
-import Alert from '../shared/Alert.tsx'
-import Button from '../shared/Button.tsx'
-import Input from '../shared/Input.tsx'
-import PageLayout from '../shared/PageLayout.tsx'
+} from '../../shared/errors/formErrors.ts'
+import { useAuth } from './AuthContext.ts'
+import Alert from '../../shared/ui/Alert.tsx'
+import Button from '../../shared/ui/Button.tsx'
+import Input from '../../shared/ui/Input.tsx'
+import PageLayout from '../../shared/ui/PageLayout.tsx'
 import './AuthPage.css'
 
 type RegisterField = 'name' | 'email' | 'password' | 'confirmationPassword'

@@ -1,13 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { logout } from '../api/auth.ts'
+import { logout } from './api.ts'
 import {
   clearSession,
   getRefreshToken,
   onSessionExpired,
   refreshSession,
   startSession,
-} from '../api/session.ts'
-import type { LoginResponse } from '../api/types.ts'
+} from '../../api/session.ts'
+import type { LoginResponse } from '../../api/types.ts'
 import { AuthContext, type AuthState } from './AuthContext.ts'
 
 type AuthProviderProps = {

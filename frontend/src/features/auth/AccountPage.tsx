@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { getMe } from '../api/auth.ts'
-import { getErrorMessage } from '../api/errorMessages.ts'
-import type { UserResponse } from '../api/types.ts'
-import Alert from '../shared/Alert.tsx'
-import PageLayout from '../shared/PageLayout.tsx'
-import '../shared/Button.css'
+import { getMe } from './api.ts'
+import { getErrorMessage } from '../../shared/errors/errorMessages.ts'
+import type { UserResponse } from '../../api/types.ts'
+import Alert from '../../shared/ui/Alert.tsx'
+import PageLayout from '../../shared/ui/PageLayout.tsx'
+import '../../shared/ui/Button.css'
 import './AccountPage.css'
 
 function formatDate(isoDate: string): string {

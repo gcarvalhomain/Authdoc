@@ -52,7 +52,14 @@ It is a portfolio project, built to practice a complete and secure backend, a fr
 │       ├── Responses/       # Error format and global exception handling
 │       └── Validators/      # Email validation
 ├── Authdoc.Tests/           # Unit and integration tests
-├── frontend/                # The web app
+├── frontend/                # The web app (details in docs/frontend.md)
+│   └── src/
+│       ├── app/             # Routes
+│       ├── api/             # HTTP client, session tokens, API types
+│       ├── features/        # One folder per feature: auth, documents
+│       ├── pages/           # Home and Not found
+│       ├── shared/          # Shared UI components and error messages
+│       └── styles/          # Visual identity (CSS variables)
 └── docs/                    # Detailed documentation
 ```
 

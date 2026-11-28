@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react'
-import type { LoginResponse, UserResponse } from '../api/types.ts'
+import type { LoginResponse, UserResponse } from '../../api/types.ts'
 
 // The three states of the session. Only 'signedIn' has a user, so TypeScript
 // does not let a page read the user before it checks the status:

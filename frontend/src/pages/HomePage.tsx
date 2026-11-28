@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
-import { useAuth } from '../auth/AuthContext.ts'
-import PageLayout from '../shared/PageLayout.tsx'
-import '../shared/Button.css'
+import { useAuth } from '../features/auth/AuthContext.ts'
+import PageLayout from '../shared/ui/PageLayout.tsx'
+import '../shared/ui/Button.css'
 import './HomePage.css'
 
 function HomePage() {

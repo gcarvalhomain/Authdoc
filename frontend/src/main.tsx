@@ -1,9 +1,9 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router'
-import './index.css'
-import App from './App.tsx'
-import AuthProvider from './auth/AuthProvider.tsx'
+import './styles/index.css'
+import App from './app/App.tsx'
+import AuthProvider from './features/auth/AuthProvider.tsx'
 
 // BrowserRouter reads the address in the browser bar and lets every
 // component below it use the routes, links and navigation.

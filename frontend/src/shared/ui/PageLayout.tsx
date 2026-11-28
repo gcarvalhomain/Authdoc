@@ -1,6 +1,6 @@
 import { startTransition, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { useAuth } from '../auth/AuthContext.ts'
+import { useAuth } from '../../features/auth/AuthContext.ts'
 import Button from './Button.tsx'
 import './PageLayout.css'
 

@@ -1,4 +1,4 @@
-import type { DocumentRequest, DocumentResponse } from '../api/types.ts'
+import type { DocumentRequest, DocumentResponse } from '../../api/types.ts'
 
 // ---------- The values of the document form ----------
 

@@ -1,7 +1,7 @@
 import { useLocation, useNavigate } from 'react-router'
-import { createDocument, documentsPageSize, listDocuments } from '../api/documents.ts'
-import type { DocumentRequest } from '../api/types.ts'
-import PageLayout from '../shared/PageLayout.tsx'
+import { createDocument, documentsPageSize, listDocuments } from './api.ts'
+import type { DocumentRequest } from '../../api/types.ts'
+import PageLayout from '../../shared/ui/PageLayout.tsx'
 import DocumentForm from './DocumentForm.tsx'
 import {
   emptyDocumentValues,

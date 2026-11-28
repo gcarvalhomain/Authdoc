@@ -23,7 +23,7 @@ The app opens at `http://localhost:5173`.
 
 ## Pages
 
-The routes are in `frontend/src/App.tsx`.
+The routes are in `frontend/src/app/App.tsx`.
 
 | Route | Access | Page |
 |---|---|---|
@@ -46,7 +46,7 @@ The routes are in `frontend/src/App.tsx`.
 
 ### Add and edit
 
-- Both pages use one form (`frontend/src/pages/DocumentForm.tsx`). The Type field suggests common types and accepts any other text.
+- Both pages use one form (`frontend/src/features/documents/DocumentForm.tsx`). The Type field suggests common types and accepts any other text.
 - Each validation error of the API shows under its field. The fields also stop at the API size limits; the API still checks them.
 - After a save, the list opens with "Document added." or "Document updated.".
 - A document that does not exist or belongs to another user shows "This document does not exist or was deleted.".
@@ -55,11 +55,11 @@ The routes are in `frontend/src/App.tsx`.
 
 - The API has no CORS setup, so the browser never calls it directly. In development, Vite forwards every `/api` request to `http://localhost:5297` (`frontend/vite.config.ts`). In production the API serves the built frontend itself, so both share one address (see [Development](development.md#frontend-in-production)).
 - Every call goes through `apiRequest` (`frontend/src/api/client.ts`). A failure becomes an `ApiError` with the HTTP status and the API `code` (see [Error format](api.md#error-format)). The client adds two codes of its own: `NETWORK_ERROR` (the API could not be reached) and `UNKNOWN_ERROR` (an answer that is not in the API format).
-- `errorMessages.ts` turns a code into the text for the user, and `formErrors.ts` decides which field of a form shows it. On the sign-in page, `INVALID_CREDENTIALS` always shows at the top, so the page does not tell whether the email or the password is wrong.
+- `shared/errors/errorMessages.ts` turns a code into the text for the user, and `formErrors.ts` decides which field of a form shows it. On the sign-in page, `INVALID_CREDENTIALS` always shows at the top, so the page does not tell whether the email or the password is wrong.
 
 ## Session
 
-The session code is in `frontend/src/api/session.ts` (the tokens) and `frontend/src/auth/` (the React side).
+The session code is in `frontend/src/api/session.ts` (the tokens) and `frontend/src/features/auth/` (the React side).
 
 | Part | Where it lives | Why |
 |---|---|---|
@@ -81,13 +81,19 @@ frontend/
 ├── index.html
 ├── vite.config.ts      # Dev server and /api forward
 └── src/
-    ├── main.tsx        # Entry point, with the router and the session provider
-    ├── App.tsx         # Routes
-    ├── index.css       # Visual identity: colors, fonts, sizes and spacing as CSS variables
-    ├── api/            # API client, session tokens, API calls, types and error messages
-    ├── auth/           # Session in React: AuthContext, AuthProvider, RequireAuth
-    ├── pages/          # One component per page, plus the document form
-    └── shared/         # Shared components: Alert, Button, Input, TextArea, PageLayout
+    ├── main.tsx              # Entry point, with the router and the session provider
+    ├── app/                  # App.tsx: the routes
+    ├── styles/               # index.css: the visual identity (colors, fonts, sizes and spacing as CSS variables)
+    ├── api/                  # HTTP only: client.ts (apiRequest), session.ts (tokens), types.ts (the API DTOs)
+    ├── features/             # One folder per feature: its API calls, pages, components and CSS
+    │   ├── auth/             # Sign in, sign up, account, password, and the session in React (AuthContext, AuthProvider, RequireAuth)
+    │   └── documents/        # List, add, edit and delete documents
+    ├── pages/                # Pages of no feature: Home, Not found
+    └── shared/
+        ├── ui/               # Shared components: Alert, Button, Input, TextArea, PageLayout
+        └── errors/           # The text for each error code, and the field of a form that shows it
 ```
+
+The imports go in one direction: `app` → `features` and `pages` → `shared` and `api`. A feature does not import another feature; the only exception is `features/auth/AuthContext.ts`, because the whole app reads the signed-in user (for example, `PageLayout` shows the name). Code that two features need goes to `shared/`.
 
 The visual identity uses only system fonts, so the page loads nothing from the internet.

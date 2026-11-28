@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
-import { ApiError } from '../api/client.ts'
-import { deleteDocument, documentsPageSize, listDocuments } from '../api/documents.ts'
-import { getErrorMessage } from '../api/errorMessages.ts'
-import type { DocumentResponse, PagedResponse } from '../api/types.ts'
-import Alert from '../shared/Alert.tsx'
-import Button from '../shared/Button.tsx'
-import PageLayout from '../shared/PageLayout.tsx'
-import '../shared/Button.css'
+import { ApiError } from '../../api/client.ts'
+import { deleteDocument, documentsPageSize, listDocuments } from './api.ts'
+import { getErrorMessage } from '../../shared/errors/errorMessages.ts'
+import type { DocumentResponse, PagedResponse } from '../../api/types.ts'
+import Alert from '../../shared/ui/Alert.tsx'
+import Button from '../../shared/ui/Button.tsx'
+import PageLayout from '../../shared/ui/PageLayout.tsx'
+import '../../shared/ui/Button.css'
 import {
   readMessage,
   type DocumentFormState,

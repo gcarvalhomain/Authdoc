@@ -1,4 +1,4 @@
-import { ApiError } from './client.ts'
+import { ApiError } from '../../api/client.ts'
 import { getErrorMessage } from './errorMessages.ts'
 
 // Which field of a form an API error code belongs to. Each form has its own map,

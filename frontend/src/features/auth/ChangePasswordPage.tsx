@@ -1,17 +1,17 @@
 import { startTransition, useState, type SubmitEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { changePassword } from '../api/auth.ts'
+import { changePassword } from './api.ts'
 import {
   emptyFormErrors,
   toFormErrors,
   type FieldByCode,
   type FormErrors,
-} from '../api/formErrors.ts'
-import { useAuth } from '../auth/AuthContext.ts'
-import Alert from '../shared/Alert.tsx'
-import Button from '../shared/Button.tsx'
-import Input from '../shared/Input.tsx'
-import PageLayout from '../shared/PageLayout.tsx'
+} from '../../shared/errors/formErrors.ts'
+import { useAuth } from './AuthContext.ts'
+import Alert from '../../shared/ui/Alert.tsx'
+import Button from '../../shared/ui/Button.tsx'
+import Input from '../../shared/ui/Input.tsx'
+import PageLayout from '../../shared/ui/PageLayout.tsx'
 import './AuthPage.css'
 
 type PasswordField = 'currentPassword' | 'newPassword' | 'confirmationPassword'

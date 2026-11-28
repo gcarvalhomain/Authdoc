@@ -4,12 +4,12 @@ import {
   toFormErrors,
   type FieldByCode,
   type FormErrors,
-} from '../api/formErrors.ts'
-import type { DocumentRequest } from '../api/types.ts'
-import Alert from '../shared/Alert.tsx'
-import Button from '../shared/Button.tsx'
-import Input from '../shared/Input.tsx'
-import TextArea from '../shared/TextArea.tsx'
+} from '../../shared/errors/formErrors.ts'
+import type { DocumentRequest } from '../../api/types.ts'
+import Alert from '../../shared/ui/Alert.tsx'
+import Button from '../../shared/ui/Button.tsx'
+import Input from '../../shared/ui/Input.tsx'
+import TextArea from '../../shared/ui/TextArea.tsx'
 import { documentLimits, toDocumentRequest, type DocumentFormValues } from './documentHelpers.ts'
 import './DocumentForm.css'
 

@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
-import { getDocument, updateDocument } from '../api/documents.ts'
-import { documentNotFound, getErrorMessage } from '../api/errorMessages.ts'
-import type { DocumentRequest, DocumentResponse } from '../api/types.ts'
-import Alert from '../shared/Alert.tsx'
-import PageLayout from '../shared/PageLayout.tsx'
+import { getDocument, updateDocument } from './api.ts'
+import { documentNotFound, getErrorMessage } from '../../shared/errors/errorMessages.ts'
+import type { DocumentRequest, DocumentResponse } from '../../api/types.ts'
+import Alert from '../../shared/ui/Alert.tsx'
+import PageLayout from '../../shared/ui/PageLayout.tsx'
 import DocumentForm from './DocumentForm.tsx'
 import {
   readReturnTo,

@@ -1,5 +1,5 @@
 import { Navigate, Outlet, useLocation } from 'react-router'
-import PageLayout from '../shared/PageLayout.tsx'
+import PageLayout from '../../shared/ui/PageLayout.tsx'
 import { useAuth } from './AuthContext.ts'
 
 // A route that only a signed-in user can open. It works like RequireAuthorization()

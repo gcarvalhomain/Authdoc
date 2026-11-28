@@ -1,7 +1,7 @@
-import { authRequest } from './session.ts'
-import type { DocumentRequest, DocumentResponse, PagedResponse } from './types.ts'
+import { authRequest } from '../../api/session.ts'
+import type { DocumentRequest, DocumentResponse, PagedResponse } from '../../api/types.ts'
 
-// One function per call of /api/documents, like auth.ts does for /api/auth.
+// One function per call of /api/documents, like features/auth/api.ts does for /api/auth.
 // Every route here needs a signed-in user, so all of them use authRequest.
 
 // How many documents the list page shows at a time.
