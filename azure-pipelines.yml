@@ -9,6 +9,32 @@ variables:
   deployEnabled: 'true'
 
 steps:
+# The frontend is built first. The API serves it from wwwroot, so it goes in the same package.
+# A lint or build error stops the pipeline before the deploy.
+- task: NodeTool@0
+  displayName: 'Use Node.js 24'
+  inputs:
+    versionSpec: '24.x'
+
+- script: npm ci
+  displayName: 'Frontend: install'
+  workingDirectory: frontend
+
+- script: npm run lint
+  displayName: 'Frontend: lint'
+  workingDirectory: frontend
+
+- script: npm run build
+  displayName: 'Frontend: build'
+  workingDirectory: frontend
+
+- task: CopyFiles@2
+  displayName: 'Frontend: copy to wwwroot'
+  inputs:
+    SourceFolder: 'frontend/dist'
+    Contents: '**'
+    TargetFolder: 'Authdoc/wwwroot'
+
 - task: DotNetCoreCLI@2
   displayName: 'Restore'
   inputs:

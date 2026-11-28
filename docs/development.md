@@ -115,9 +115,20 @@ The tests use an in-memory database and their own settings, so they need neither
 
 The pipeline (`azure-pipelines.yml`) runs on every change to `main`:
 
-1. Restores and builds in `Release`
-2. Runs the tests; a failed test stops the pipeline
-3. Publishes the API as the `drop` artifact
-4. Deploys to Azure App Service, only when `deployEnabled` is `'true'`
+1. Installs, lints and builds the frontend with Node.js 24, then copies `frontend/dist` to `Authdoc/wwwroot`
+2. Restores and builds the API in `Release`
+3. Runs the tests; a failed test stops the pipeline
+4. Publishes the API, with the frontend in `wwwroot`, as the `drop` artifact
+5. Deploys to Azure App Service, only when `deployEnabled` is `'true'`
 
-The deploy is turned off until the production database and settings exist. The pipeline does not build the frontend yet.
+The deploy is on, so every merge to `main` goes to production. A frontend lint or build error, or a failed test, stops the pipeline before the deploy.
+
+### Frontend in production
+
+In production the API serves the frontend, so both share one address and the API needs no CORS:
+
+- `/api/...` goes to the endpoints. An unknown `/api` route returns `404`.
+- A file in `wwwroot`, like `/assets/index-abc123.js`, is served as it is. Files under `/assets` have a hash in their name, so the browser may cache them for a year.
+- Any other route, like `/documents`, returns `index.html` without cache, and React Router shows the page.
+
+`Authdoc/wwwroot/` is build output and is not in Git. To try the production setup locally, run `npm run build` in `frontend/`, copy `frontend/dist` to `Authdoc/wwwroot`, and start the API. Delete the folder afterwards, or the API keeps serving that old build.

@@ -131,6 +131,24 @@ if (app.Environment.IsDevelopment())
 app.UseExceptionHandler();
 app.UseHttpsRedirection();
 
+// In production the pipeline copies the built React app (frontend/dist) to wwwroot,
+// so the API and the frontend share one address and need no CORS.
+// In development the folder is empty and Vite serves the frontend.
+var frontendFiles = new StaticFileOptions
+{
+    OnPrepareResponse = context =>
+    {
+        // Vite puts a hash in every file name under /assets, so a new deploy means a new name.
+        // Those files can stay in the browser cache. Everything else, like index.html, is
+        // checked again on every load, so a deploy is seen at once.
+        context.Context.Response.Headers.CacheControl =
+            context.Context.Request.Path.StartsWithSegments("/assets")
+                ? "public, max-age=31536000, immutable"
+                : "no-cache";
+    }
+};
+app.UseStaticFiles(frontendFiles);
+
 app.UseAuthentication();
 app.UseAuthorization();
 
@@ -138,6 +156,11 @@ app.UseRateLimiter();
 app.MapDocumentEndpoints();
 app.MapAuthEndpoints();
 app.MapUserEndpoints();
+
+// A route that the API does not know, like /documents, belongs to React Router, so it gets index.html.
+// An unknown /api route still returns 404, so an API client never gets a web page by mistake.
+app.MapFallback("/api/{**path}", () => Results.NotFound());
+app.MapFallbackToFile("index.html", frontendFiles);
 
 app.Run();
 

@@ -9,6 +9,9 @@
 [Ll]ogs/
 *.log
 
+# The built frontend that the pipeline copies here (see azure-pipelines.yml)
+Authdoc/wwwroot/
+
 # ==========================================================
 # IDEs
 # ==========================================================

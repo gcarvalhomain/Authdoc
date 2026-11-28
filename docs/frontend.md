@@ -53,7 +53,7 @@ The routes are in `frontend/src/App.tsx`.
 
 ## How it talks to the API
 
-- The API has no CORS setup, so the browser never calls it directly. In development, Vite forwards every `/api` request to `http://localhost:5297` (`frontend/vite.config.ts`). A production server needs the same forward, and must answer every route with `index.html`.
+- The API has no CORS setup, so the browser never calls it directly. In development, Vite forwards every `/api` request to `http://localhost:5297` (`frontend/vite.config.ts`). In production the API serves the built frontend itself, so both share one address (see [Development](development.md#frontend-in-production)).
 - Every call goes through `apiRequest` (`frontend/src/api/client.ts`). A failure becomes an `ApiError` with the HTTP status and the API `code` (see [Error format](api.md#error-format)). The client adds two codes of its own: `NETWORK_ERROR` (the API could not be reached) and `UNKNOWN_ERROR` (an answer that is not in the API format).
 - `errorMessages.ts` turns a code into the text for the user, and `formErrors.ts` decides which field of a form shows it. On the sign-in page, `INVALID_CREDENTIALS` always shows at the top, so the page does not tell whether the email or the password is wrong.
 

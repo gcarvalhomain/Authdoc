@@ -53,6 +53,37 @@ public class RateLimitedApiFactory : AuthdocApiFactory
     protected override int RegisterPermitLimit => 5;
 }
 
+// A fake built frontend in a temporary wwwroot, as the pipeline creates it in production.
+public class FrontendApiFactory : AuthdocApiFactory
+{
+    public const string IndexHtml = "<!doctype html><title>Authdoc test frontend</title>";
+    public const string AssetPath = "/assets/index-abc123.js";
+
+    private readonly string _webRoot = Path.Combine(Path.GetTempPath(), "authdoc-wwwroot-" + Guid.NewGuid());
+
+    public FrontendApiFactory()
+    {
+        Directory.CreateDirectory(Path.Combine(_webRoot, "assets"));
+        File.WriteAllText(Path.Combine(_webRoot, "index.html"), IndexHtml);
+        File.WriteAllText(Path.Combine(_webRoot, "assets", "index-abc123.js"), "console.log('test')");
+    }
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        base.ConfigureWebHost(builder);
+        builder.UseWebRoot(_webRoot);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        base.Dispose(disposing);
+        if (disposing && Directory.Exists(_webRoot))
+        {
+            Directory.Delete(_webRoot, recursive: true);
+        }
+    }
+}
+
 // The same limits, with the X-Forwarded-For support turned off, as in development.
 public class RateLimitedWithoutProxyApiFactory : RateLimitedApiFactory
 {
