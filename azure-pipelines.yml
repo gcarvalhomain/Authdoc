@@ -6,7 +6,7 @@ pool:
 
 variables:
   # Change to 'true' when the production database and settings exist.
-  deployEnabled: 'false'
+  deployEnabled: 'true'
 
 steps:
 - task: DotNetCoreCLI@2
