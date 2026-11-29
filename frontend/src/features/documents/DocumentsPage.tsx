@@ -1,15 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
 import { ApiError } from '../../api/client.ts'
-import { deleteDocument, documentsPageSize, listDocuments } from './api.ts'
+import { deleteDocument, documentsPageSize, getDocumentTypes, listDocuments } from './api.ts'
 import { getErrorMessage } from '../../shared/errors/errorMessages.ts'
-import type { DocumentResponse, PagedResponse } from '../../api/types.ts'
+import type { CountryOption, DocumentResponse, PagedResponse } from '../../api/types.ts'
 import Alert from '../../shared/ui/Alert.tsx'
+import Badge from '../../shared/ui/Badge.tsx'
 import Button from '../../shared/ui/Button.tsx'
+import Card from '../../shared/ui/Card.tsx'
+import EmptyState from '../../shared/ui/EmptyState.tsx'
 import PageLayout from '../../shared/ui/PageLayout.tsx'
+import Spinner from '../../shared/ui/Spinner.tsx'
 import '../../shared/ui/Button.css'
 import {
+  describeDocument,
   readMessage,
+  statusBadge,
   type DocumentFormState,
   type DocumentsListState,
 } from './documentHelpers.ts'
@@ -74,7 +80,28 @@ function DocumentsPage() {
     }
   }, [page, attempt])
 
-  // The delete has two clicks: "Delete" opens a question in the row (confirmingId),
+  // The countries and types, only to show "Passport" instead of PASSPORT.
+  // The list does not wait for them: without them (still loading, or the call
+  // failed) the cards show the codes, and the page keeps working.
+  const [countries, setCountries] = useState<CountryOption[] | null>(null)
+  useEffect(() => {
+    let ignore = false
+    getDocumentTypes()
+      .then((response) => {
+        if (!ignore) {
+          setCountries(response.countries)
+        }
+      })
+      .catch(() => {
+        // Nothing to show: the codes are a good enough fallback.
+      })
+
+    return () => {
+      ignore = true
+    }
+  }, [])
+
+  // The delete has two clicks: "Delete" opens a question in the card (confirmingId),
   // and the second "Delete" sends the call (deletingId while it waits).
   const [confirmingId, setConfirmingId] = useState<string | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
@@ -151,7 +178,11 @@ function DocumentsPage() {
       {message && !deleteError && <Alert variant="success">{message}</Alert>}
       {deleteError && <Alert variant="error">{deleteError}</Alert>}
 
-      {!current && <p className="documents-message">Loading documents...</p>}
+      {!current && (
+        <div className="documents-loading">
+          <Spinner label="Loading documents..." />
+        </div>
+      )}
 
       {current?.status === 'error' && (
         <div className="documents-error">
@@ -163,6 +194,7 @@ function DocumentsPage() {
       {current?.status === 'loaded' && (
         <DocumentsList
           data={current.data}
+          countries={countries}
           formState={formState}
           onPageChange={goToPage}
           deleteState={{ confirmingId, deletingId }}
@@ -185,6 +217,7 @@ type DeleteState = {
 
 type DocumentsListProps = {
   data: PagedResponse<DocumentResponse>
+  countries: CountryOption[] | null
   formState: DocumentFormState
   onPageChange: (page: number) => void
   deleteState: DeleteState
@@ -193,10 +226,11 @@ type DocumentsListProps = {
   onConfirmDelete: (document: DocumentResponse) => void
 }
 
-// The part of the page after the answer arrives: the table, or a message when
+// The part of the page after the answer arrives: the cards, or a message when
 // there is nothing to show.
 function DocumentsList({
   data,
+  countries,
   formState,
   onPageChange,
   deleteState,
@@ -206,48 +240,72 @@ function DocumentsList({
 }: DocumentsListProps) {
   // The user has no documents at all.
   if (data.totalCount === 0) {
-    return <p className="documents-message">You have no documents yet.</p>
+    return (
+      <div className="documents-empty">
+        <EmptyState
+          title="You have no documents yet"
+          action={
+            <Link className="button button-primary" to="/documents/new" state={formState}>
+              Add your first document
+            </Link>
+          }
+        >
+          Add the details of a document, like a passport or an ID card, and see when it expires.
+        </EmptyState>
+      </div>
+    )
   }
 
   // The address asks for a page after the last one, for example ?page=99,
   // from an old link or after documents were deleted.
   if (data.items.length === 0) {
     return (
-      <div className="documents-message">
-        <p>This page has no documents.</p>
-        <Button onClick={() => onPageChange(1)}>Go to page 1</Button>
+      <div className="documents-empty">
+        <EmptyState
+          title="This page has no documents"
+          action={<Button onClick={() => onPageChange(1)}>Go to page 1</Button>}
+        />
       </div>
     )
   }
 
   return (
     <>
-      {/* On a small screen the table scrolls to the side inside this box. */}
-      <div className="documents-table-wrapper">
-        <table className="documents-table">
-          <thead>
-            <tr>
-              <th scope="col">Name</th>
-              <th scope="col">Type</th>
-              <th scope="col">Number</th>
-              <th scope="col">Issued</th>
-              <th scope="col">Expires</th>
-              {/* The column of the Edit and Delete actions has a name for screen readers only. */}
-              <th scope="col">
-                <span className="visually-hidden">Actions</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {/* key tells React which row is which when the list changes. */}
-            {data.items.map((document) => (
-              <tr key={document.id}>
-                <td>{document.name}</td>
-                <td>{document.type}</td>
-                <td className="documents-number">{document.number}</td>
-                <td>{formatDateOnly(document.issuedAt)}</td>
-                <td>{document.expiresAt ? formatDateOnly(document.expiresAt) : 'Never'}</td>
-                <td className="documents-actions">
+      <ul className="documents-grid">
+        {/* key tells React which card is which when the list changes. */}
+        {data.items.map((document) => {
+          const { countryName, typeLabel } = describeDocument(document, countries)
+          const badge = statusBadge(document.status)
+          return (
+            <li key={document.id}>
+              <Card className="document-card">
+                <div className="document-card-top">
+                  <p className="document-card-type">
+                    {/* The code is for the eyes; a screen reader reads the country name. */}
+                    <span className="document-card-country" title={countryName} aria-hidden="true">
+                      {document.country}
+                    </span>
+                    <span className="visually-hidden">{countryName}, </span>
+                    {typeLabel}
+                  </p>
+                  <Badge variant={badge.variant}>{badge.label}</Badge>
+                </div>
+
+                <h2 className="document-card-name">{document.name}</h2>
+                <p className="document-card-number">{document.number}</p>
+
+                <dl className="document-card-dates">
+                  <div>
+                    <dt>Issued</dt>
+                    <dd>{formatDateOnly(document.issuedAt)}</dd>
+                  </div>
+                  <div>
+                    <dt>Expires</dt>
+                    <dd>{document.expiresAt ? formatDateOnly(document.expiresAt) : 'Never'}</dd>
+                  </div>
+                </dl>
+
+                <div className="document-card-actions">
                   <DocumentActions
                     document={document}
                     formState={formState}
@@ -256,12 +314,12 @@ function DocumentsList({
                     onCancelDelete={onCancelDelete}
                     onConfirmDelete={onConfirmDelete}
                   />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+                </div>
+              </Card>
+            </li>
+          )
+        })}
+      </ul>
 
       {/* With one page only, the buttons would do nothing, so they are hidden. */}
       {data.totalPages > 1 && (
@@ -293,7 +351,7 @@ type DocumentActionsProps = {
   onConfirmDelete: (document: DocumentResponse) => void
 }
 
-// The last cell of a row: "Edit" and "Delete", or the delete question.
+// The bottom of a card: "Edit" and "Delete", or the delete question.
 function DocumentActions({
   document,
   formState,
