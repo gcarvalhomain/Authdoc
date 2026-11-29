@@ -43,6 +43,20 @@ namespace Authdoc.Migrations
                     b.Property<DateOnly?>("ExpiresAt")
                         .HasColumnType("date");
 
+                    b.Property<string>("FileContentType")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("FileName")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<long?>("FileSizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("FileUploadedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateOnly>("IssuedAt")
                         .HasColumnType("date");
 

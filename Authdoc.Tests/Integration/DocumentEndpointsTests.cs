@@ -859,6 +859,22 @@ public class DocumentEndpointsTests : IClassFixture<AuthdocApiFactory>
     }
 
     [Fact]
+    public async Task CreateDocument_WithValidRequest_ReturnsNoFile()
+    {
+        // Arrange
+        var (client, _) = await _factory.CreateUserClientAsync("create-no-file@gmail.com");
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/documents", ValidDocument());
+
+        // Assert
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        // The frontend reads "file": null, so the property must be in the JSON.
+        var json = await response.Content.ReadAsStringAsync();
+        Assert.Contains("\"file\":null", json);
+    }
+
+    [Fact]
     public async Task CreateDocument_WithoutExpiresAt_ReturnsStatusValid()
     {
         // Arrange
