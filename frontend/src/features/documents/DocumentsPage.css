@@ -1,41 +1,100 @@
-/* The card around the table. overflow-x lets a wide table scroll to the side
-   on a small screen, instead of pushing the whole page wider than the screen. */
-.documents-table-wrapper {
-  margin-top: var(--space-16);
-  overflow-x: auto;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-  box-shadow: var(--shadow);
+/* The cards: one column on a phone, two on a wider screen. */
+.documents-grid {
+  display: grid;
+  gap: var(--space-16);
+  margin: var(--space-16) 0 0;
+  padding: 0;
+  list-style: none;
 }
 
-.documents-table {
-  width: 100%;
-  border-collapse: collapse;
+@media (min-width: 640px) {
+  .documents-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 
-.documents-table th,
-.documents-table td {
-  padding: var(--space-12) var(--space-16);
-  text-align: left;
-  white-space: nowrap;
+/* The card fills the height of its grid row, so two cards side by side
+   have the same height, and the actions stay at the bottom. */
+.document-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  height: 100%;
+  box-sizing: border-box;
 }
 
-.documents-table th {
+/* The country, the type and the status on one line. */
+.document-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+}
+
+.document-card-type {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-width: 0;
+  margin: 0;
   color: var(--color-text-secondary);
   font-size: var(--size-small);
   font-weight: 500;
 }
 
-/* A line between the rows, and none under the last one (the card has its border). */
-.documents-table tr:not(:last-child) td,
-.documents-table th {
-  border-bottom: 1px solid var(--color-border);
+/* The country code in a small box, like a tag. */
+.document-card-country {
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--space-4);
+  color: var(--color-text-primary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.04em;
 }
 
-/* Numbers like "123.456.789-00" are easier to read with a monospace font. */
-.documents-number {
+/* A long name breaks into lines instead of making the card wider. */
+.document-card-name {
+  margin: 0;
+  font-size: var(--size-h3);
+  overflow-wrap: anywhere;
+}
+
+/* Numbers like "12345678909" are easier to read with a monospace font. */
+.document-card-number {
+  margin: 0;
   font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+/* The two dates side by side, each with its label above. */
+.document-card-dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-24);
+  margin: var(--space-4) 0 0;
+}
+
+.document-card-dates dt {
+  color: var(--color-text-secondary);
+  font-size: var(--size-small);
+}
+
+.document-card-dates dd {
+  margin: 0;
+}
+
+/* Edit and Delete at the bottom right. margin-top: auto pushes them down
+   when the card is taller than its content. */
+.document-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-16);
+  margin-top: auto;
+  padding-top: var(--space-12);
+  border-top: 1px solid var(--color-border);
 }
 
 /* "Loading", "no documents" and "page has no documents": a card with a short text. */
@@ -86,14 +145,8 @@
   margin: 0;
 }
 
-/* The Edit link and the Delete button stay on the right end of their row. */
-.documents-actions {
-  text-align: right;
-}
-
 /* A button that looks like a link, in red: deleting cannot be undone. */
 .documents-delete {
-  margin-left: var(--space-16);
   padding: 0;
   border: none;
   background: none;
@@ -116,9 +169,11 @@
   cursor: not-allowed;
 }
 
-/* The question and its two buttons on one line, inside the row. */
+/* The question and its two buttons, inside the card. On a narrow card they wrap. */
 .documents-confirm {
   display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   gap: var(--space-8);
 }
