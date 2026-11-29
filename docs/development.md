@@ -38,6 +38,7 @@ The secrets are never in the repository. In development they come from [User Sec
 | JWT signing key | `Jwt__Key` | Always |
 | Initial admin password | `SeedData__AdminPassword` | While no admin exists |
 | Connection string | `ConnectionStrings__DefaultConnection` | Outside your machine |
+| File storage connection string | `ConnectionStrings__FileStorage` | Outside your machine (development uses Azurite) |
 
 ### JWT signing key
 
@@ -61,6 +62,29 @@ dotnet user-secrets set "Jwt:Key" "$(openssl rand -base64 64 | tr -d '\n')"
 cd Authdoc
 dotnet user-secrets set "SeedData:AdminPassword" "<your-strong-password>"
 ```
+
+### File storage
+
+Document files go to Azure Blob Storage, behind `IFileStorage` (`Authdoc/Src/Storage`). The API does not start without `ConnectionStrings:FileStorage`. The container name is `FileStorage:ContainerName` (default `documents`); the API creates it, private, the first time it saves a file.
+
+**On your machine**, `appsettings.Development.json` already points to [Azurite](https://learn.microsoft.com/azure/storage/common/storage-use-azurite), the free storage emulator (`UseDevelopmentStorage=true`, not a secret). The API starts without it; only the file routes fail until it runs. Start it in another terminal (it needs Node.js, which the frontend needs too):
+
+```bash
+npx azurite --silent --location .azurite
+```
+
+The files stay in the `.azurite` folder; delete it to start empty. The tests use an in-memory storage and need neither Azurite nor Azure.
+
+**In Azure**, create the storage account once, in the same region as the API, with no public access, and give its connection string to the App Service:
+
+```powershell
+az storage account create --name <storage-account> --resource-group <resource-group> --location francecentral --sku Standard_LRS --kind StorageV2 --min-tls-version TLS1_2 --allow-blob-public-access false
+$conn = az storage account show-connection-string --name <storage-account> --resource-group <resource-group> --query connectionString -o tsv
+az storage container create --name documents --connection-string $conn
+az webapp config appsettings set --name <app-name> --resource-group <resource-group> --settings "ConnectionStrings__FileStorage=$conn"
+```
+
+Do this before the deploy of a version with file storage, or the API stops at start-up (HTTP 500.30).
 
 ## The first admin
 

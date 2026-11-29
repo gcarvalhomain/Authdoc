@@ -55,6 +55,12 @@ public class ManagerDbContext : DbContext
             entity.Property(d => d.Description)
                 .HasMaxLength(Document.DescriptionMaxLength);
 
+            entity.Property(d => d.FileName)
+                .HasMaxLength(Document.FileNameMaxLength);
+
+            entity.Property(d => d.FileContentType)
+                .HasMaxLength(Document.FileContentTypeMaxLength);
+
             entity.HasOne(d => d.Owner)
                 .WithMany()
                 .HasForeignKey(d => d.OwnerId)

@@ -61,3 +61,8 @@ appsettings.*.local.json
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Azurite (local storage emulator): the document files saved on your machine
+.azurite/
+__azurite_db_*
+__blobstorage__/

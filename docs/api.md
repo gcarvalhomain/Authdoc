@@ -76,6 +76,9 @@ Every route works only on the documents of the user in the token. The `Admin` ro
 | `PUT` | `/api/documents/{id}` | Authenticated | Replaces all the fields of a document |
 | `DELETE` | `/api/documents/{id}` | Authenticated | Deletes a document and returns `204` |
 | `GET` | `/api/document-types` | Authenticated | Lists the countries and the document types of each one, with the number rule of each type |
+| `PUT` | `/api/documents/{id}/file` | Authenticated | Uploads the file of a document (`multipart/form-data`, field `file`) and returns the updated document. A new upload replaces the old file |
+| `GET` | `/api/documents/{id}/file` | Authenticated | Downloads the file, as an attachment with its name |
+| `DELETE` | `/api/documents/{id}/file` | Authenticated | Removes the file and returns `204`; the document stays |
 
 Body of `POST` and `PUT`:
 
@@ -129,9 +132,25 @@ A document in every answer (create, get, list and update):
   "issuedAt": "2024-01-10",
   "expiresAt": "2034-01-10",
   "status": "Valid",
+  "file": {
+    "fileName": "cnh.pdf",
+    "contentType": "application/pdf",
+    "sizeBytes": 482113,
+    "uploadedAt": "2026-11-29T14:30:00Z"
+  },
   "createdAt": "2026-11-29T14:00:00Z",
-  "updatedAt": "2026-11-29T14:00:00Z"
+  "updatedAt": "2026-11-29T14:30:00Z"
 }
+```
+
+`file` is `null` when the document has no file.
+
+Upload from the command line (the same body that a browser `FormData` sends):
+
+```bash
+curl -X PUT http://localhost:5297/api/documents/<id>/file \
+  -H "Authorization: Bearer <token>" \
+  -F "file=@cnh.pdf"
 ```
 
 ## Business rules
@@ -167,9 +186,19 @@ A document in every answer (create, get, list and update):
 - The expiry date is optional. When it is sent, it must be after the issue date. An expired document can still be added.
 - `status` is calculated on every answer and never saved: `Expired` when the expiry date is before today, `ExpiringSoon` when it is today or within the next 30 days, and `Valid` otherwise (also when there is no expiry date). "Today" is the date in UTC, so from 21:00 in Brazil (UTC-3) the API already counts the next day.
 
+### Document files
+
+- A document has at most one file: PDF, JPEG or PNG, up to 10 MB. Front and back go together in one PDF. A new upload replaces the old file.
+- The type comes from the first bytes of the file (its signature), not from its name or from the `Content-Type` sent by the browser. A program renamed to `scan.pdf` answers `FILE_TYPE_INVALID`.
+- The upload checks run in this order: `FILE_REQUIRED` (not `multipart/form-data`, no `file` field, or an empty file), `FILE_TOO_LARGE`, `FILE_TYPE_INVALID`, then `DOCUMENT_NOT_FOUND`.
+- The file name loses any folder path (`C:\fakepath\scan.pdf` becomes `scan.pdf`) and control characters, and is cut at 255 characters, keeping the extension. Without a name, it becomes `document.pdf` (or `.png`, `.jpg`).
+- The download needs the token like any other route, so a browser downloads it with `fetch`, not with a plain link. It answers `FILE_NOT_FOUND` when the document has no file.
+- Deleting a document also deletes its file.
+
 ### Limits
 
 - Sign-up, sign-in and password change: 5 requests per minute per IP. Refresh and logout: 30. Above that, the answer is `429`.
+- File upload: one file of at most 10 MB per request.
 
 ## Error format
 
@@ -181,10 +210,10 @@ Every error answer has the same shape, with a stable `code` for the client and a
 
 | Status | Codes |
 |---|---|
-| `400` | `INVALID_REQUEST`, `NAME_REQUIRED`, `NAME_TOO_LONG`, `EMAIL_REQUIRED`, `EMAIL_INVALID`, `PASSWORD_REQUIRED`, `PASSWORD_TOO_SHORT`, `PASSWORD_TOO_LONG`, `PASSWORDS_DO_NOT_MATCH`, `ROLE_INVALID`, `CANNOT_CHANGE_OWN_ROLE`, `CANNOT_DELETE_OWN_USER`, `CURRENT_PASSWORD_REQUIRED`, `CURRENT_PASSWORD_INCORRECT`, `NEW_PASSWORD_SAME_AS_CURRENT`, `REFRESH_TOKEN_REQUIRED`, `PAGE_INVALID`, `PAGE_SIZE_INVALID`, `COUNTRY_REQUIRED`, `COUNTRY_INVALID`, `TYPE_REQUIRED`, `TYPE_INVALID`, `NUMBER_REQUIRED`, `NUMBER_TOO_LONG`, `NUMBER_INVALID`, `DESCRIPTION_TOO_LONG`, `ISSUED_AT_REQUIRED`, `ISSUED_AT_IN_FUTURE`, `EXPIRES_AT_BEFORE_ISSUED_AT` |
+| `400` | `INVALID_REQUEST`, `NAME_REQUIRED`, `NAME_TOO_LONG`, `EMAIL_REQUIRED`, `EMAIL_INVALID`, `PASSWORD_REQUIRED`, `PASSWORD_TOO_SHORT`, `PASSWORD_TOO_LONG`, `PASSWORDS_DO_NOT_MATCH`, `ROLE_INVALID`, `CANNOT_CHANGE_OWN_ROLE`, `CANNOT_DELETE_OWN_USER`, `CURRENT_PASSWORD_REQUIRED`, `CURRENT_PASSWORD_INCORRECT`, `NEW_PASSWORD_SAME_AS_CURRENT`, `REFRESH_TOKEN_REQUIRED`, `PAGE_INVALID`, `PAGE_SIZE_INVALID`, `COUNTRY_REQUIRED`, `COUNTRY_INVALID`, `TYPE_REQUIRED`, `TYPE_INVALID`, `NUMBER_REQUIRED`, `NUMBER_TOO_LONG`, `NUMBER_INVALID`, `DESCRIPTION_TOO_LONG`, `ISSUED_AT_REQUIRED`, `ISSUED_AT_IN_FUTURE`, `EXPIRES_AT_BEFORE_ISSUED_AT`, `FILE_REQUIRED`, `FILE_TOO_LARGE`, `FILE_TYPE_INVALID` |
 | `401` | `INVALID_CREDENTIALS`, `INVALID_REFRESH_TOKEN`, `UNAUTHORIZED` |
 | `403` | `FORBIDDEN` |
-| `404` | `USER_NOT_FOUND`, `DOCUMENT_NOT_FOUND` |
+| `404` | `USER_NOT_FOUND`, `DOCUMENT_NOT_FOUND`, `FILE_NOT_FOUND` |
 | `409` | `EMAIL_ALREADY_IN_USE`, `LAST_ADMIN` |
 | `429` | `TOO_MANY_REQUESTS` |
 | `500` | `INTERNAL_ERROR` |

@@ -15,6 +15,8 @@ public sealed record DocumentResponse
     public required DateOnly? ExpiresAt { get; init; }
     // Valid, ExpiringSoon or Expired (see DocumentValidity).
     public required string Status { get; init; }
+    // null when the document has no file.
+    public required DocumentFileResponse? File { get; init; }
     public required DateTime CreatedAt { get; init; }
     public required DateTime UpdatedAt { get; init; }
 
@@ -32,8 +34,34 @@ public sealed record DocumentResponse
             ExpiresAt = document.ExpiresAt,
             // "Today" is the date in UTC, as the contract says.
             Status = DocumentValidity.Calculate(document.ExpiresAt, DateOnly.FromDateTime(DateTime.UtcNow)).ToString(),
+            File = DocumentFileResponse.From(document),
             CreatedAt = document.CreatedAt,
             UpdatedAt = document.UpdatedAt
+        };
+    }
+}
+
+public sealed record DocumentFileResponse
+{
+    public required string FileName { get; init; }
+    public required string ContentType { get; init; }
+    public required long SizeBytes { get; init; }
+    public required DateTime UploadedAt { get; init; }
+
+    // The four file fields are always saved together, so one of them is enough to know.
+    public static DocumentFileResponse? From(Document document)
+    {
+        if (document.FileName is null)
+        {
+            return null;
+        }
+
+        return new DocumentFileResponse
+        {
+            FileName = document.FileName,
+            ContentType = document.FileContentType!,
+            SizeBytes = document.FileSizeBytes!.Value,
+            UploadedAt = document.FileUploadedAt!.Value
         };
     }
 }

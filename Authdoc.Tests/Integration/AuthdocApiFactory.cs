@@ -1,9 +1,11 @@
 using Authdoc.Data;
+using Authdoc.Storage;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Authdoc.Tests.Integration;
 
@@ -18,9 +20,14 @@ public class AuthdocApiFactory : WebApplicationFactory<Program>
     protected virtual int RefreshPermitLimit => 1000;
     protected virtual int RegisterPermitLimit => 1000;
 
+    // The file storage of this test server, in memory. Tests read it to check saved files.
+    public InMemoryFileStorage FileStorage { get; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
+        // The API needs a file storage setting to start; the storage itself is replaced below.
+        builder.UseSetting("ConnectionStrings:FileStorage", "UseDevelopmentStorage=true");
         builder.UseSetting("Jwt:Key", "integration-tests-signing-key-with-at-least-32-bytes");
         builder.UseSetting("SeedData:AdminPassword", AdminPassword);
         builder.UseSetting("RateLimiting:LoginPermitLimit", LoginPermitLimit.ToString());
@@ -42,6 +49,9 @@ public class AuthdocApiFactory : WebApplicationFactory<Program>
 
             services.AddDbContext<ManagerDbContext>(options =>
                 options.UseInMemoryDatabase(_databaseName));
+
+            services.RemoveAll<IFileStorage>();
+            services.AddSingleton<IFileStorage>(FileStorage);
         });
     }
 }

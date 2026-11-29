@@ -29,6 +29,8 @@ The `Admin` role manages accounts, but it gives no access to other users' docume
 
 - **Roles (RBAC).** An `Admin` policy protects the user management routes.
 - **Owner filter.** Every document query filters by the user id from the token (`ClaimTypes.NameIdentifier`), never from the body or the address. Another user's document answers `404`, so its existence is never revealed.
+- **Private files.** Document files are in a private Azure Blob Storage container. They go out only through `GET /api/documents/{id}/file`, after the same owner filter; there is no public or signed link. The storage path is `{ownerId}/{documentId}`, never the name the user gave the file.
+- **File checks.** An upload is accepted only when its first bytes are a PDF, JPEG or PNG signature, whatever its name or the `Content-Type` the browser sends, and only up to 10 MB. The file name is cleaned (no folder path, no control characters) before it goes into the `Content-Disposition` header. A download is sent with `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`.
 - **GUID ids.** Ids are not sequential, so nobody can guess the next one.
 - **Role changes.** Only `PATCH /api/users/{id}/role` changes a role. The last admin check runs in a transaction that locks the admin rows (`UPDLOCK, HOLDLOCK`), so two requests at the same time cannot remove the last two admins.
 

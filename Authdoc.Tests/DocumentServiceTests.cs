@@ -36,7 +36,7 @@ public class DocumentServiceTests
     {
         // Arrange
         using var context = CreateContext();
-        var service = new DocumentService(context);
+        var service = new DocumentService(context, new InMemoryFileStorage());
         var ownerId = Guid.NewGuid();
         var request = new CreateDocumentRequest
         {
@@ -63,7 +63,7 @@ public class DocumentServiceTests
     {
         // Arrange
         using var context = CreateContext();
-        var service = new DocumentService(context);
+        var service = new DocumentService(context, new InMemoryFileStorage());
         var request = new CreateDocumentRequest
         {
             Country = "ES",
@@ -91,7 +91,7 @@ public class DocumentServiceTests
         var document = NewDocument(ownerId);
         context.Documents.Add(document);
         await context.SaveChangesAsync();
-        var service = new DocumentService(context);
+        var service = new DocumentService(context, new InMemoryFileStorage());
 
         // Act
         var result = await service.GetByIdAsync(ownerId, document.Id);
@@ -109,7 +109,7 @@ public class DocumentServiceTests
         var document = NewDocument(Guid.NewGuid());
         context.Documents.Add(document);
         await context.SaveChangesAsync();
-        var service = new DocumentService(context);
+        var service = new DocumentService(context, new InMemoryFileStorage());
 
         // Act
         var result = await service.GetByIdAsync(Guid.NewGuid(), document.Id);
@@ -129,7 +129,7 @@ public class DocumentServiceTests
             NewDocument(ownerId, "Visa"),
             NewDocument(Guid.NewGuid(), "Other user passport"));
         await context.SaveChangesAsync();
-        var service = new DocumentService(context);
+        var service = new DocumentService(context, new InMemoryFileStorage());
 
         // Act
         var result = await service.ListAsync(ownerId, page: 1, pageSize: 10);
@@ -148,7 +148,7 @@ public class DocumentServiceTests
         var ownerId = Guid.NewGuid();
         context.Documents.Add(NewDocument(ownerId));
         await context.SaveChangesAsync();
-        var service = new DocumentService(context);
+        var service = new DocumentService(context, new InMemoryFileStorage());
 
         // Act
         var result = await service.ListAsync(ownerId, page: 2, pageSize: 10);
@@ -166,7 +166,7 @@ public class DocumentServiceTests
         var ownerId = Guid.NewGuid();
         context.Documents.Add(NewDocument(ownerId));
         await context.SaveChangesAsync();
-        var service = new DocumentService(context);
+        var service = new DocumentService(context, new InMemoryFileStorage());
 
         // Act
         // (page - 1) * pageSize does not fit in an int here.
@@ -187,7 +187,7 @@ public class DocumentServiceTests
         var document = NewDocument(ownerId);
         context.Documents.Add(document);
         await context.SaveChangesAsync();
-        var service = new DocumentService(context);
+        var service = new DocumentService(context, new InMemoryFileStorage());
         var request = new UpdateDocumentRequest
         {
             Country = "PT",
@@ -215,7 +215,7 @@ public class DocumentServiceTests
         var document = NewDocument(Guid.NewGuid());
         context.Documents.Add(document);
         await context.SaveChangesAsync();
-        var service = new DocumentService(context);
+        var service = new DocumentService(context, new InMemoryFileStorage());
         var request = new UpdateDocumentRequest
         {
             Country = "PT",
@@ -242,7 +242,7 @@ public class DocumentServiceTests
         var document = NewDocument(ownerId);
         context.Documents.Add(document);
         await context.SaveChangesAsync();
-        var service = new DocumentService(context);
+        var service = new DocumentService(context, new InMemoryFileStorage());
 
         // Act
         var result = await service.DeleteAsync(ownerId, document.Id);
@@ -260,7 +260,7 @@ public class DocumentServiceTests
         var document = NewDocument(Guid.NewGuid());
         context.Documents.Add(document);
         await context.SaveChangesAsync();
-        var service = new DocumentService(context);
+        var service = new DocumentService(context, new InMemoryFileStorage());
 
         // Act
         var result = await service.DeleteAsync(Guid.NewGuid(), document.Id);
