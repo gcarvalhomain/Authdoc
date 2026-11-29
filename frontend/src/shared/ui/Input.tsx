@@ -1,3 +1,4 @@
+import { fieldDescribedBy } from './field.ts'
 import './Input.css'
 
 type InputProps = {
@@ -6,6 +7,8 @@ type InputProps = {
   value: string
   onChange: (value: string) => void
   type?: 'text' | 'email' | 'password' | 'date'
+  // A help text under the field, like the format of a number.
+  hint?: string
   error?: string
   disabled?: boolean
   // Tells the browser what the field is, so it can fill it in or save it,
@@ -24,6 +27,7 @@ function Input({
   value,
   onChange,
   type = 'text',
+  hint,
   error,
   disabled = false,
   autoComplete,
@@ -46,9 +50,14 @@ function Input({
         list={list}
         maxLength={maxLength}
         aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${name}-error` : undefined}
+        aria-describedby={fieldDescribedBy(name, hint, error)}
         onChange={(event) => onChange(event.target.value)}
       />
+      {hint && (
+        <small className="field-hint" id={`${name}-hint`}>
+          {hint}
+        </small>
+      )}
       {error && (
         <small className="field-error" id={`${name}-error`}>
           {error}
