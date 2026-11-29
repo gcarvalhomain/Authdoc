@@ -39,9 +39,17 @@ export type DocumentResponse = {
   description: string | null
   issuedAt: string
   expiresAt: string | null
+  // Calculated by the API on every answer; the frontend shows it as it comes.
+  status: DocumentStatus
   createdAt: string
   updatedAt: string
 }
+
+// Like an enum in C#, but TypeScript uses the texts themselves:
+// - Valid: no expiry date, or more than 30 days left;
+// - ExpiringSoon: expires today or within the next 30 days;
+// - Expired: the expiry date is before today.
+export type DocumentStatus = 'Valid' | 'ExpiringSoon' | 'Expired'
 
 // One page of a list. T is the type of each item,
 // for example PagedResponse<DocumentResponse>.

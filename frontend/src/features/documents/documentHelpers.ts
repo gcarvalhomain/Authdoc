@@ -1,4 +1,10 @@
-import type { DocumentRequest, DocumentResponse, DocumentTypeOption } from '../../api/types.ts'
+import type {
+  CountryOption,
+  DocumentRequest,
+  DocumentResponse,
+  DocumentStatus,
+  DocumentTypeOption,
+} from '../../api/types.ts'
 
 // ---------- The values of the document form ----------
 
@@ -100,6 +106,39 @@ export function numberMatchesType(type: DocumentTypeOption, number: string): boo
 // The help text under the Number field, like "11 digits · Example: 12345678909".
 export function numberHint(type: DocumentTypeOption): string {
   return type.example ? `${type.format} · Example: ${type.example}` : type.format
+}
+
+// ---------- How the list shows a document ----------
+
+export type StatusBadge = {
+  label: string
+  variant: 'success' | 'warning' | 'danger' | 'neutral'
+}
+
+// The badge of each status: green, amber or red. A value that this frontend does
+// not know yet (a newer API) shows as it came, in grey, instead of breaking the page.
+export function statusBadge(status: DocumentStatus): StatusBadge {
+  switch (status) {
+    case 'Valid':
+      return { label: 'Valid', variant: 'success' }
+    case 'ExpiringSoon':
+      return { label: 'Expiring soon', variant: 'warning' }
+    case 'Expired':
+      return { label: 'Expired', variant: 'danger' }
+    default:
+      return { label: String(status), variant: 'neutral' }
+  }
+}
+
+// The country name and the type label of a document, from GET /api/document-types.
+// Without the list (still loading, or the call failed) the codes are shown instead.
+export function describeDocument(
+  document: DocumentResponse,
+  countries: CountryOption[] | null,
+): { countryName: string; typeLabel: string } {
+  const country = countries?.find((option) => option.code === document.country)
+  const type = country?.types.find((option) => option.code === document.type)
+  return { countryName: country?.name ?? document.country, typeLabel: type?.label ?? document.type }
 }
 
 // ---------- Moving between the list and the form ----------
