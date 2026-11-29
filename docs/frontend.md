@@ -46,8 +46,13 @@ The routes are in `frontend/src/app/App.tsx`.
 
 ### Add and edit
 
-- Both pages use one form (`frontend/src/features/documents/DocumentForm.tsx`). The Type field suggests common types and accepts any other text.
-- Each validation error of the API shows under its field. The fields also stop at the API size limits; the API still checks them.
+- Both pages use one form (`frontend/src/features/documents/DocumentForm.tsx`). It first loads the countries and their types from `GET /api/document-types` (with "Try again" when the call fails), so the frontend keeps no copy of the list.
+- The fields are Country, Type, Name, Number, the two dates and the description. Country and Type are lists (the shared `Select` component), and Type shows only the types of the chosen country. A new country keeps the type only when that country has it too.
+- Choosing a type fills an empty name with its label ("Passport"). The user can change it, and a name the user typed is never replaced.
+- The Number field shows the format and an example of the type ("11 digits · Example: 12345678909"). Before it sends the form, the page cleans the number like the API (no spaces, dots, dashes or slashes, and upper case letters; `OTHER` is only trimmed) and tests the pattern of the type, so a wrong number shows its error at once. The number is sent as typed, and the API saves the clean form.
+- Documents saved before countries existed open as Brazil and Other.
+- Until the list becomes cards (F3 in the [contract](contracts/documents-countries-status-files.md)), the list shows the type code, like `CPF` or `OTHER`.
+- Each validation error of the API shows under its field (`COUNTRY_*` under Country, `TYPE_*` under Type, `NUMBER_*` under Number). The fields also stop at the API size limits; the API still checks them.
 - After a save, the list opens with "Document added." or "Document updated.".
 - A document that does not exist or belongs to another user shows "This document does not exist or was deleted.".
 
