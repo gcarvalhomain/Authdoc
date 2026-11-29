@@ -8,6 +8,8 @@ Authdoc is an **ASP.NET Core 10** Minimal API with **JWT** authentication, roles
 
 It is a portfolio project, built to practice a complete and secure backend, a frontend that uses it, and a DevOps workflow on Azure DevOps.
 
+**Live demo:** https://authdoc-gabriel-e8aya9gvcgfkc2gf.francecentral-01.azurewebsites.net. The first load can take up to a minute, because the free database pauses when idle.
+
 ## Features
 
 **Users and access**
@@ -144,8 +146,9 @@ The details and the known limitations are in [Security](docs/security.md).
 - [ ] File upload (PDF, JPG, PNG, up to 10 MB)
 - [x] Refresh token reuse detection
 - [x] Rate limiting per client IP behind the Azure proxy
-- [ ] Before the deploy: email confirmation
-- [ ] Production deploy on Azure, and the admin area in the web app
+- [x] Production deploy on Azure (API and web app, one address)
+- [ ] Email confirmation
+- [ ] Admin area in the web app
 - [ ] Expiry notifications
 
 ## How I use AI in this project
