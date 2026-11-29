@@ -97,19 +97,15 @@
   border-top: 1px solid var(--color-border);
 }
 
-/* "Loading", "no documents" and "page has no documents": a card with a short text. */
-.documents-message {
-  margin: var(--space-16) 0 0;
-  padding: var(--space-32) var(--space-24);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-  color: var(--color-text-secondary);
-  text-align: center;
+/* The space above the loading text and the empty messages, like the cards. */
+.documents-loading,
+.documents-empty {
+  margin-top: var(--space-16);
 }
 
-.documents-message p {
-  margin: 0 0 var(--space-16);
+.documents-loading {
+  padding: var(--space-32) 0;
+  text-align: center;
 }
 
 /* The error box, with the "Try again" button under it. */

@@ -8,7 +8,9 @@ import Alert from '../../shared/ui/Alert.tsx'
 import Badge from '../../shared/ui/Badge.tsx'
 import Button from '../../shared/ui/Button.tsx'
 import Card from '../../shared/ui/Card.tsx'
+import EmptyState from '../../shared/ui/EmptyState.tsx'
 import PageLayout from '../../shared/ui/PageLayout.tsx'
+import Spinner from '../../shared/ui/Spinner.tsx'
 import '../../shared/ui/Button.css'
 import {
   describeDocument,
@@ -176,7 +178,11 @@ function DocumentsPage() {
       {message && !deleteError && <Alert variant="success">{message}</Alert>}
       {deleteError && <Alert variant="error">{deleteError}</Alert>}
 
-      {!current && <p className="documents-message">Loading documents...</p>}
+      {!current && (
+        <div className="documents-loading">
+          <Spinner label="Loading documents..." />
+        </div>
+      )}
 
       {current?.status === 'error' && (
         <div className="documents-error">
@@ -234,16 +240,31 @@ function DocumentsList({
 }: DocumentsListProps) {
   // The user has no documents at all.
   if (data.totalCount === 0) {
-    return <p className="documents-message">You have no documents yet.</p>
+    return (
+      <div className="documents-empty">
+        <EmptyState
+          title="You have no documents yet"
+          action={
+            <Link className="button button-primary" to="/documents/new" state={formState}>
+              Add your first document
+            </Link>
+          }
+        >
+          Add the details of a document, like a passport or an ID card, and see when it expires.
+        </EmptyState>
+      </div>
+    )
   }
 
   // The address asks for a page after the last one, for example ?page=99,
   // from an old link or after documents were deleted.
   if (data.items.length === 0) {
     return (
-      <div className="documents-message">
-        <p>This page has no documents.</p>
-        <Button onClick={() => onPageChange(1)}>Go to page 1</Button>
+      <div className="documents-empty">
+        <EmptyState
+          title="This page has no documents"
+          action={<Button onClick={() => onPageChange(1)}>Go to page 1</Button>}
+        />
       </div>
     )
   }
