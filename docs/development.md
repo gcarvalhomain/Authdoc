@@ -78,10 +78,15 @@ The files stay in the `.azurite` folder; delete it to start empty. The tests use
 **In Azure**, create the storage account once, in the same region as the API, with no public access, and give its connection string to the App Service:
 
 ```powershell
+# Only once per subscription: a new subscription cannot create storage accounts before this
+# (the next commands fail with "SubscriptionNotFound"). It is free.
+az provider register --namespace Microsoft.Storage --wait
+
 az storage account create --name <storage-account> --resource-group <resource-group> --location francecentral --sku Standard_LRS --kind StorageV2 --min-tls-version TLS1_2 --allow-blob-public-access false
 $conn = az storage account show-connection-string --name <storage-account> --resource-group <resource-group> --query connectionString -o tsv
-az storage container create --name documents --connection-string $conn
-az webapp config appsettings set --name <app-name> --resource-group <resource-group> --settings "ConnectionStrings__FileStorage=$conn"
+az storage container create --name documents --public-access off --connection-string $conn
+# -o none: without it, the command prints every app setting of the site, secrets included.
+az webapp config appsettings set --name <app-name> --resource-group <resource-group> --settings "ConnectionStrings__FileStorage=$conn" -o none
 ```
 
 Do this before the deploy of a version with file storage, or the API stops at start-up (HTTP 500.30).
