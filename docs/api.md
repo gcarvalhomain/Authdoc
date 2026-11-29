@@ -116,6 +116,24 @@ Answer of `GET /api/document-types` (shortened):
 }
 ```
 
+A document in every answer (create, get, list and update):
+
+```json
+{
+  "id": "7c4f2b1e-0d3a-4f6b-9a51-2e8c1d0b7a44",
+  "country": "BR",
+  "type": "CNH",
+  "name": "My driver's license",
+  "number": "01234567890",
+  "description": "Category B",
+  "issuedAt": "2024-01-10",
+  "expiresAt": "2034-01-10",
+  "status": "Valid",
+  "createdAt": "2026-11-29T14:00:00Z",
+  "updatedAt": "2026-11-29T14:00:00Z"
+}
+```
+
 ## Business rules
 
 ### Accounts
@@ -147,6 +165,7 @@ Answer of `GET /api/document-types` (shortened):
 - Documents saved before countries existed became `BR` + `OTHER`; their old free-text type is at the start of the description.
 - The issue date is required and cannot be in the future (one day of tolerance covers clients ahead of UTC).
 - The expiry date is optional. When it is sent, it must be after the issue date. An expired document can still be added.
+- `status` is calculated on every answer and never saved: `Expired` when the expiry date is before today, `ExpiringSoon` when it is today or within the next 30 days, and `Valid` otherwise (also when there is no expiry date). "Today" is the date in UTC, so from 21:00 in Brazil (UTC-3) the API already counts the next day.
 
 ### Limits
 
