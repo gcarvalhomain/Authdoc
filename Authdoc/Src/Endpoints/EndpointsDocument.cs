@@ -8,6 +8,7 @@ using Authdoc.Responses;
 using Authdoc.Validators;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 
 namespace Authdoc.Endpoints;
 
@@ -126,6 +127,80 @@ public static class EndpointsDocument
         // Not /api/documents/types: /api/documents/{id} would read "types" as an id.
         app.MapGet("/api/document-types", () => Results.Ok(DocumentTypesResponse.From(DocumentTypes.Countries)))
             .RequireAuthorization();
+        app.MapPut("/api/documents/{id}/file", async (Guid id, HttpRequest request, ClaimsPrincipal currentUser, DocumentService documentService) =>
+            {
+                IFormFile? file;
+                try
+                {
+                    file = await ReadFileAsync(request);
+                }
+                catch (BadHttpRequestException exception) when (exception.StatusCode == StatusCodes.Status413PayloadTooLarge)
+                {
+                    // The body is larger than the request size limit below.
+                    return Results.BadRequest(ApiErrors.FileTooLarge);
+                }
+
+                if (file is null || file.Length == 0)
+                {
+                    return Results.BadRequest(ApiErrors.FileRequired);
+                }
+
+                if (file.Length > DocumentFile.MaxSizeBytes)
+                {
+                    return Results.BadRequest(ApiErrors.FileTooLarge);
+                }
+
+                var contentType = await DetectContentTypeAsync(file);
+                if (contentType is null)
+                {
+                    return Results.BadRequest(ApiErrors.FileTypeInvalid);
+                }
+
+                if (!TryGetUserId(currentUser, out var ownerId))
+                {
+                    return Results.Json(ApiErrors.Unauthorized, statusCode: StatusCodes.Status401Unauthorized);
+                }
+
+                var fileName = DocumentFile.CleanFileName(file.FileName, contentType);
+                await using var content = file.OpenReadStream();
+                var document = await documentService.SaveFileAsync(ownerId, id, fileName, contentType, file.Length, content);
+                if (document is null)
+                {
+                    return Results.NotFound(ApiErrors.DocumentNotFound);
+                }
+
+                return Results.Ok(document);
+            })
+            .RequireAuthorization()
+            // Antiforgery protects forms sent with cookies. This API reads the token from the
+            // Authorization header, which another site cannot send, so it does not apply here.
+            .DisableAntiforgery()
+            // 10 MB of file plus room for the multipart boundaries and headers.
+            .WithMetadata(new RequestSizeLimitAttribute(UploadRequestSizeLimit));
+    }
+
+    private const long UploadRequestSizeLimit = DocumentFile.MaxSizeBytes + 1024 * 1024;
+
+    // The form is read here, not bound by the framework, so that every failure
+    // (not multipart, no "file" field) answers FILE_REQUIRED in the API error format.
+    private static async Task<IFormFile?> ReadFileAsync(HttpRequest request)
+    {
+        if (!request.HasFormContentType)
+        {
+            return null;
+        }
+
+        var form = await request.ReadFormAsync();
+        return form.Files.GetFile("file");
+    }
+
+    // Reads the first bytes of the file to know what it really is.
+    private static async Task<string?> DetectContentTypeAsync(IFormFile file)
+    {
+        var header = new byte[DocumentFile.SignatureLength];
+        await using var stream = file.OpenReadStream();
+        var read = await stream.ReadAtLeastAsync(header, header.Length, throwOnEndOfStream: false);
+        return DocumentFile.DetectContentType(header.AsSpan(0, read));
     }
 
     private static bool TryGetUserId(ClaimsPrincipal currentUser, out Guid userId)

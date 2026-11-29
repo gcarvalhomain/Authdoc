@@ -1,6 +1,7 @@
 ﻿using Authdoc.Application.DTOs;
 using Authdoc.Data;
 using Authdoc.Models.Entities;
+using Authdoc.Storage;
 using Microsoft.EntityFrameworkCore;
 
 namespace Authdoc.Application.Services;
@@ -8,10 +9,43 @@ namespace Authdoc.Application.Services;
 public class DocumentService
 {
     private readonly ManagerDbContext _context;
+    private readonly IFileStorage _fileStorage;
 
-    public DocumentService(ManagerDbContext context)
+    public DocumentService(ManagerDbContext context, IFileStorage fileStorage)
     {
         _context = context;
+        _fileStorage = fileStorage;
+    }
+
+    // Saves the file of a document, replacing the old one, and returns the updated document.
+    // null: no such document for this owner. The endpoint already checked size and type.
+    public async Task<DocumentResponse?> SaveFileAsync(Guid ownerId, Guid id, string fileName, string contentType, long sizeBytes, Stream content)
+    {
+        var document = await FindOwnedAsync(ownerId, id);
+        if (document is null)
+        {
+            return null;
+        }
+
+        // The bytes first, then the details. If saving the details fails, the next
+        // upload writes to the same path, so no extra file is left behind.
+        await _fileStorage.SaveAsync(FilePath(document), content, contentType);
+
+        var now = DateTime.UtcNow;
+        document.FileName = fileName;
+        document.FileContentType = contentType;
+        document.FileSizeBytes = sizeBytes;
+        document.FileUploadedAt = now;
+        document.UpdatedAt = now;
+        await _context.SaveChangesAsync();
+
+        return DocumentResponse.From(document);
+    }
+
+    // Where the file of a document lives in the storage. Never the name the user gave the file.
+    private static string FilePath(Document document)
+    {
+        return $"{document.OwnerId}/{document.Id}";
     }
 
     public async Task<DocumentResponse> CreateAsync(Guid ownerId, CreateDocumentRequest request)

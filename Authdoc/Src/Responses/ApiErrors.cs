@@ -32,6 +32,9 @@ public static class ApiErrors
     public static readonly ErrorResponse IssuedAtRequired = new() { Code = "ISSUED_AT_REQUIRED", Message = "Issue date is required" };
     public static readonly ErrorResponse IssuedAtInFuture = new() { Code = "ISSUED_AT_IN_FUTURE", Message = "Issue date cannot be in the future" };
     public static readonly ErrorResponse ExpiresAtBeforeIssuedAt = new() { Code = "EXPIRES_AT_BEFORE_ISSUED_AT", Message = "Expiry date must be after the issue date" };
+    public static readonly ErrorResponse FileRequired = new() { Code = "FILE_REQUIRED", Message = "A file is required in the 'file' field of a multipart/form-data body" };
+    public static readonly ErrorResponse FileTooLarge = new() { Code = "FILE_TOO_LARGE", Message = "File must have at most 10 MB" };
+    public static readonly ErrorResponse FileTypeInvalid = new() { Code = "FILE_TYPE_INVALID", Message = "File must be a PDF, JPEG or PNG" };
 
     // Authentication (401)
     public static readonly ErrorResponse InvalidCredentials = new() { Code = "INVALID_CREDENTIALS", Message = "Email or password is incorrect" };
@@ -44,6 +47,7 @@ public static class ApiErrors
     // Not found (404)
     public static readonly ErrorResponse UserNotFound = new() { Code = "USER_NOT_FOUND", Message = "User not found" };
     public static readonly ErrorResponse DocumentNotFound = new() { Code = "DOCUMENT_NOT_FOUND", Message = "Document not found" };
+    public static readonly ErrorResponse FileNotFound = new() { Code = "FILE_NOT_FOUND", Message = "This document has no file" };
 
     // Conflict (409)
     public static readonly ErrorResponse EmailAlreadyInUse = new() { Code = "EMAIL_ALREADY_IN_USE", Message = "Email is already in use" };

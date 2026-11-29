@@ -7,6 +7,7 @@ using Scalar.AspNetCore;
 using Authdoc.Endpoints;
 using Authdoc.Models.Entities;
 using Authdoc.Responses;
+using Authdoc.Storage;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -40,6 +41,16 @@ if (!int.TryParse(builder.Configuration["Jwt:ExpirationInMinutes"], out var jwtE
 {
     throw new InvalidOperationException("Jwt:ExpirationInMinutes must be a positive number.");
 }
+
+// Document files go to Azure Blob Storage (Azurite in development, see appsettings.Development.json).
+var fileStorageConnection = builder.Configuration.GetConnectionString("FileStorage");
+if (string.IsNullOrWhiteSpace(fileStorageConnection))
+{
+    throw new InvalidOperationException("ConnectionStrings:FileStorage is not configured. See the 'File storage' section in docs/development.md.");
+}
+
+var fileStorageContainer = builder.Configuration.GetValue("FileStorage:ContainerName", "documents")!;
+builder.Services.AddSingleton<IFileStorage>(new BlobFileStorage(fileStorageConnection, fileStorageContainer));
 
 builder.Services.AddAuthentication(options =>
     {
