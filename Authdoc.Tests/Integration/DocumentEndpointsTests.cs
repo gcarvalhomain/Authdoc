@@ -857,4 +857,55 @@ public class DocumentEndpointsTests : IClassFixture<AuthdocApiFactory>
         var document = await response.Content.ReadFromJsonAsync<DocumentResponse>();
         Assert.Equal(new string('a', 50), document!.Number);
     }
+
+    [Fact]
+    public async Task CreateDocument_WithoutExpiresAt_ReturnsStatusValid()
+    {
+        // Arrange
+        var (client, _) = await _factory.CreateUserClientAsync("status-valid@gmail.com");
+        var request = ValidDocument();
+        request.Remove("expiresAt");
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/documents", request);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var document = await response.Content.ReadFromJsonAsync<DocumentResponse>();
+        Assert.Equal("Valid", document!.Status);
+    }
+
+    [Fact]
+    public async Task GetDocument_WithExpiredDocument_ReturnsStatusExpired()
+    {
+        // Arrange
+        var (client, _) = await _factory.CreateUserClientAsync("status-expired@gmail.com");
+        var request = ValidDocument();
+        request["issuedAt"] = "2019-01-01";
+        request["expiresAt"] = "2020-01-01";
+        var created = await (await client.PostAsJsonAsync("/api/documents", request)).Content.ReadFromJsonAsync<DocumentResponse>();
+
+        // Act
+        var document = await client.GetFromJsonAsync<DocumentResponse>($"/api/documents/{created!.Id}");
+
+        // Assert
+        Assert.Equal("Expired", document!.Status);
+    }
+
+    [Fact]
+    public async Task ListDocuments_WithDocumentExpiringSoon_ReturnsStatusExpiringSoon()
+    {
+        // Arrange
+        var (client, _) = await _factory.CreateUserClientAsync("status-expiring@gmail.com");
+        var request = ValidDocument();
+        // Ten days from today (UTC), well inside the 30 days.
+        request["expiresAt"] = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(10).ToString("yyyy-MM-dd");
+        await client.PostAsJsonAsync("/api/documents", request);
+
+        // Act
+        var page = await client.GetFromJsonAsync<PagedResponse<DocumentResponse>>("/api/documents");
+
+        // Assert
+        Assert.Equal("ExpiringSoon", Assert.Single(page!.Items).Status);
+    }
 }
