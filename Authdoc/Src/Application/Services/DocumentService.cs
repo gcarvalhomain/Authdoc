@@ -20,6 +20,8 @@ public class DocumentService
         var document = new Document
         {
             OwnerId = ownerId,
+            // The endpoint already checked the country, so it is not null here.
+            Country = request.Country!,
             Type = request.Type,
             Name = request.Name,
             Number = request.Number,
@@ -86,6 +88,7 @@ public class DocumentService
             return null;
         }
 
+        document.Country = request.Country!;
         document.Type = request.Type;
         document.Name = request.Name;
         document.Number = request.Number;

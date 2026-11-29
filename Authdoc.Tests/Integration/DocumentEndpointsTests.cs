@@ -21,7 +21,8 @@ public class DocumentEndpointsTests : IClassFixture<AuthdocApiFactory>
     {
         return new Dictionary<string, object?>
         {
-            ["type"] = "Passport",
+            ["country"] = "BR",
+            ["type"] = "PASSPORT",
             ["name"] = "My passport",
             ["number"] = "FZ123456",
             ["description"] = "Brazilian passport",
@@ -30,15 +31,25 @@ public class DocumentEndpointsTests : IClassFixture<AuthdocApiFactory>
         };
     }
 
+    // Each row changes one field of ValidDocument (a Brazilian passport).
     public static TheoryData<string, string, string> InvalidTextFields => new()
     {
+        { "country", "", "COUNTRY_REQUIRED" },
+        { "country", "   ", "COUNTRY_REQUIRED" },
+        { "country", "FR", "COUNTRY_INVALID" },
         { "type", "", "TYPE_REQUIRED" },
         { "type", "   ", "TYPE_REQUIRED" },
-        { "type", new string('a', 51), "TYPE_TOO_LONG" },
+        // DNI is a Spanish type, not a Brazilian one.
+        { "type", "DNI", "TYPE_INVALID" },
+        { "type", new string('a', 51), "TYPE_INVALID" },
         { "name", "", "NAME_REQUIRED" },
         { "name", new string('a', 101), "NAME_TOO_LONG" },
         { "number", "", "NUMBER_REQUIRED" },
-        { "number", new string('a', 51), "NUMBER_TOO_LONG" },
+        // Only separators: nothing is left after the normalization.
+        { "number", "...", "NUMBER_REQUIRED" },
+        // A Brazilian passport is 2 letters and 6 digits.
+        { "number", "F1234567", "NUMBER_INVALID" },
+        { "number", new string('a', 51), "NUMBER_INVALID" },
         { "description", new string('a', 501), "DESCRIPTION_TOO_LONG" }
     };
 
@@ -55,7 +66,8 @@ public class DocumentEndpointsTests : IClassFixture<AuthdocApiFactory>
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var document = await response.Content.ReadFromJsonAsync<DocumentResponse>();
         Assert.Equal($"/api/documents/{document!.Id}", response.Headers.Location?.ToString());
-        Assert.Equal("Passport", document.Type);
+        Assert.Equal("BR", document.Country);
+        Assert.Equal("PASSPORT", document.Type);
         Assert.Equal("My passport", document.Name);
         Assert.Equal("FZ123456", document.Number);
         Assert.Equal("Brazilian passport", document.Description);
@@ -89,7 +101,8 @@ public class DocumentEndpointsTests : IClassFixture<AuthdocApiFactory>
         // Arrange
         var (client, _) = await _factory.CreateUserClientAsync("create-trim@gmail.com");
         var request = ValidDocument();
-        request["type"] = "  Passport  ";
+        request["country"] = "  BR  ";
+        request["type"] = "  PASSPORT  ";
         request["name"] = "  My passport  ";
         request["number"] = "  FZ123456  ";
         request["description"] = "  Brazilian passport  ";
@@ -100,7 +113,8 @@ public class DocumentEndpointsTests : IClassFixture<AuthdocApiFactory>
         // Assert
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var document = await response.Content.ReadFromJsonAsync<DocumentResponse>();
-        Assert.Equal("Passport", document!.Type);
+        Assert.Equal("BR", document!.Country);
+        Assert.Equal("PASSPORT", document.Type);
         Assert.Equal("My passport", document.Name);
         Assert.Equal("FZ123456", document.Number);
         Assert.Equal("Brazilian passport", document.Description);
@@ -453,7 +467,8 @@ public class DocumentEndpointsTests : IClassFixture<AuthdocApiFactory>
         var created = await client.CreateDocumentAsync();
         var request = new Dictionary<string, object?>
         {
-            ["type"] = "Visa",
+            ["country"] = "PT",
+            ["type"] = "OTHER",
             ["name"] = "Work visa",
             ["number"] = "V-0042",
             ["description"] = "Valid for one employer",
@@ -467,7 +482,8 @@ public class DocumentEndpointsTests : IClassFixture<AuthdocApiFactory>
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var document = await response.Content.ReadFromJsonAsync<DocumentResponse>();
         Assert.Equal(created.Id, document!.Id);
-        Assert.Equal("Visa", document.Type);
+        Assert.Equal("PT", document.Country);
+        Assert.Equal("OTHER", document.Type);
         Assert.Equal("Work visa", document.Name);
         Assert.Equal("V-0042", document.Number);
         Assert.Equal("Valid for one employer", document.Description);
@@ -725,5 +741,120 @@ public class DocumentEndpointsTests : IClassFixture<AuthdocApiFactory>
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         var error = await response.Content.ReadFromJsonAsync<ErrorResponse>();
         Assert.Equal("UNAUTHORIZED", error!.Code);
+    }
+
+    [Fact]
+    public async Task CreateDocument_WithoutCountryProperty_Returns400CountryRequired()
+    {
+        // Arrange
+        var (client, _) = await _factory.CreateUserClientAsync("create-no-country@gmail.com");
+        var request = ValidDocument();
+        request.Remove("country");
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/documents", request);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var error = await response.Content.ReadFromJsonAsync<ErrorResponse>();
+        Assert.Equal("COUNTRY_REQUIRED", error!.Code);
+    }
+
+    [Fact]
+    public async Task CreateDocument_WithFormattedLowercaseNumber_SavesNormalizedNumber()
+    {
+        // Arrange
+        var (client, _) = await _factory.CreateUserClientAsync("create-normalized@gmail.com");
+        var request = ValidDocument();
+        request["country"] = "br";
+        request["type"] = "passport";
+        request["number"] = "fz 123.456";
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/documents", request);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var document = await response.Content.ReadFromJsonAsync<DocumentResponse>();
+        Assert.Equal("BR", document!.Country);
+        Assert.Equal("PASSPORT", document.Type);
+        Assert.Equal("FZ123456", document.Number);
+    }
+
+    [Fact]
+    public async Task CreateDocument_WithOtherType_KeepsNumberAsTyped()
+    {
+        // Arrange
+        var (client, _) = await _factory.CreateUserClientAsync("create-other@gmail.com");
+        var request = ValidDocument();
+        request["country"] = "ES";
+        request["type"] = "OTHER";
+        request["number"] = "  ab-12.3  ";
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/documents", request);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var document = await response.Content.ReadFromJsonAsync<DocumentResponse>();
+        Assert.Equal("ab-12.3", document!.Number);
+    }
+
+    [Fact]
+    public async Task CreateDocument_WithOtherAndLongNumber_Returns400NumberTooLong()
+    {
+        // Arrange
+        var (client, _) = await _factory.CreateUserClientAsync("create-other-long@gmail.com");
+        var request = ValidDocument();
+        request["type"] = "OTHER";
+        request["number"] = new string('a', 51);
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/documents", request);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var error = await response.Content.ReadFromJsonAsync<ErrorResponse>();
+        Assert.Equal("NUMBER_TOO_LONG", error!.Code);
+    }
+
+    [Fact]
+    public async Task UpdateDocument_WithNewCountry_SavesTheCountry()
+    {
+        // Arrange
+        var (client, _) = await _factory.CreateUserClientAsync("update-country@gmail.com");
+        var created = await client.CreateDocumentAsync();
+        var request = ValidDocument();
+        request["country"] = "ES";
+        request["type"] = "DNI";
+        request["number"] = "12345678-z";
+
+        // Act
+        await client.PutAsJsonAsync($"/api/documents/{created.Id}", request);
+
+        // Assert
+        var saved = await client.GetFromJsonAsync<DocumentResponse>($"/api/documents/{created.Id}");
+        Assert.Equal("ES", saved!.Country);
+        Assert.Equal("DNI", saved.Type);
+        Assert.Equal("12345678Z", saved.Number);
+    }
+
+    [Fact]
+    public async Task UpdateDocument_WithOtherAndFreeNumber_Returns200()
+    {
+        // Arrange
+        var (client, _) = await _factory.CreateUserClientAsync("update-other-free@gmail.com");
+        var created = await client.CreateDocumentAsync();
+        var request = ValidDocument();
+        request["type"] = "OTHER";
+        request["number"] = new string('a', 50);
+
+        // Act
+        var response = await client.PutAsJsonAsync($"/api/documents/{created.Id}", request);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var document = await response.Content.ReadFromJsonAsync<DocumentResponse>();
+        Assert.Equal(new string('a', 50), document!.Number);
     }
 }

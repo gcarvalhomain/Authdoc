@@ -2,8 +2,10 @@
 using System.Security.Claims;
 using Authdoc.Application.DTOs;
 using Authdoc.Application.Services;
+using Authdoc.Models;
 using Authdoc.Models.Entities;
 using Authdoc.Responses;
+using Authdoc.Validators;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 
@@ -17,12 +19,13 @@ public static class EndpointsDocument
     {
         app.MapPost("/api/documents", async (CreateDocumentRequest request, ClaimsPrincipal currentUser, DocumentService documentService) =>
             {
-                request.Type = NormalizeText(request.Type);
+                request.Country = NormalizeCode(request.Country);
+                request.Type = NormalizeCode(request.Type);
                 request.Name = NormalizeText(request.Name);
-                request.Number = NormalizeText(request.Number);
+                request.Number = DocumentNumber.Normalize(request.Type, request.Number);
                 request.Description = NormalizeOptionalText(request.Description);
 
-                var validationError = Validate(request.Type, request.Name, request.Number, request.Description, request.IssuedAt, request.ExpiresAt);
+                var validationError = Validate(request.Country, request.Type, request.Name, request.Number, request.Description, request.IssuedAt, request.ExpiresAt);
                 if (validationError is not null)
                 {
                     return Results.BadRequest(validationError);
@@ -78,12 +81,13 @@ public static class EndpointsDocument
             .RequireAuthorization();
         app.MapPut("/api/documents/{id}", async (Guid id, UpdateDocumentRequest request, ClaimsPrincipal currentUser, DocumentService documentService) =>
             {
-                request.Type = NormalizeText(request.Type);
+                request.Country = NormalizeCode(request.Country);
+                request.Type = NormalizeCode(request.Type);
                 request.Name = NormalizeText(request.Name);
-                request.Number = NormalizeText(request.Number);
+                request.Number = DocumentNumber.Normalize(request.Type, request.Number);
                 request.Description = NormalizeOptionalText(request.Description);
 
-                var validationError = Validate(request.Type, request.Name, request.Number, request.Description, request.IssuedAt, request.ExpiresAt);
+                var validationError = Validate(request.Country, request.Type, request.Name, request.Number, request.Description, request.IssuedAt, request.ExpiresAt);
                 if (validationError is not null)
                 {
                     return Results.BadRequest(validationError);
@@ -119,6 +123,9 @@ public static class EndpointsDocument
                 return Results.NoContent();
             })
             .RequireAuthorization();
+        // Not /api/documents/types: /api/documents/{id} would read "types" as an id.
+        app.MapGet("/api/document-types", () => Results.Ok(DocumentTypesResponse.From(DocumentTypes.Countries)))
+            .RequireAuthorization();
     }
 
     private static bool TryGetUserId(ClaimsPrincipal currentUser, out Guid userId)
@@ -136,16 +143,35 @@ public static class EndpointsDocument
         return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
     }
 
-    private static ErrorResponse? Validate(string type, string name, string number, string? description, DateOnly issuedAt, DateOnly? expiresAt)
+    // Country and type codes are accepted in any case: "br" is saved as "BR".
+    private static string NormalizeCode(string? value)
     {
+        return NormalizeText(value).ToUpperInvariant();
+    }
+
+    // The order of the checks is the one in the contract
+    // (docs/contracts/documents-countries-status-files.md): the first error found is returned.
+    private static ErrorResponse? Validate(string country, string type, string name, string number, string? description, DateOnly issuedAt, DateOnly? expiresAt)
+    {
+        if (string.IsNullOrWhiteSpace(country))
+        {
+            return ApiErrors.CountryRequired;
+        }
+
+        if (DocumentTypes.FindCountry(country) is null)
+        {
+            return ApiErrors.CountryInvalid;
+        }
+
         if (string.IsNullOrWhiteSpace(type))
         {
             return ApiErrors.TypeRequired;
         }
 
-        if (type.Length > Document.TypeMaxLength)
+        var rule = DocumentTypes.FindType(country, type);
+        if (rule is null)
         {
-            return ApiErrors.TypeTooLong;
+            return ApiErrors.TypeInvalid;
         }
 
         if (string.IsNullOrWhiteSpace(name))
@@ -163,9 +189,15 @@ public static class EndpointsDocument
             return ApiErrors.NumberRequired;
         }
 
-        if (number.Length > Document.NumberMaxLength)
+        // Only OTHER has free text. Any other type is limited by its pattern.
+        if (type == DocumentTypes.Other && number.Length > Document.NumberMaxLength)
         {
             return ApiErrors.NumberTooLong;
+        }
+
+        if (!rule.Matches(number))
+        {
+            return ApiErrors.NumberInvalid;
         }
 
         if (description is not null && description.Length > Document.DescriptionMaxLength)

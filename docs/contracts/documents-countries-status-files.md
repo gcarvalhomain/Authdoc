@@ -1,6 +1,6 @@
 # Contract: document countries, validity status and files
 
-Status: **draft, waiting for approval** (2026-11-29)
+Status: **approved** (2026-11-29). B1 implemented.
 
 This contract is the agreement between the backend work and the frontend work. Both sides build against it at the same time, in different worktrees, and meet at the end. When the code is merged, `docs/api.md` and `docs/frontend.md` describe the real behavior; this file stays as the record of the decisions.
 

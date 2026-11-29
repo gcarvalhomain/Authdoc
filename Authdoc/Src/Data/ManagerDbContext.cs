@@ -36,6 +36,10 @@ public class ManagerDbContext : DbContext
         });
         modelBuilder.Entity<Document>(entity =>
         {
+            entity.Property(d => d.Country)
+                .HasMaxLength(Document.CountryMaxLength)
+                .IsRequired();
+
             entity.Property(d => d.Type)
                 .HasMaxLength(Document.TypeMaxLength)
                 .IsRequired();

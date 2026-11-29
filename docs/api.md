@@ -30,9 +30,10 @@ Authorization: Bearer <token>
 Content-Type: application/json
 
 {
-  "type": "Driver's license",
+  "country": "BR",
+  "type": "CNH",
   "name": "My driver's license",
-  "number": "AB123456",
+  "number": "01234567890",
   "issuedAt": "2024-01-10",
   "expiresAt": "2034-01-10"
 }
@@ -74,17 +75,44 @@ Every route works only on the documents of the user in the token. The `Admin` ro
 | `GET` | `/api/documents/{id}` | Authenticated | Returns one document |
 | `PUT` | `/api/documents/{id}` | Authenticated | Replaces all the fields of a document |
 | `DELETE` | `/api/documents/{id}` | Authenticated | Deletes a document and returns `204` |
+| `GET` | `/api/document-types` | Authenticated | Lists the countries and the document types of each one, with the number rule of each type |
 
 Body of `POST` and `PUT`:
 
 ```json
 {
-  "type": "Driver's license",
+  "country": "BR",
+  "type": "CNH",
   "name": "My driver's license",
-  "number": "AB123456",
+  "number": "012.345.678-90",
   "description": "Category B",
   "issuedAt": "2024-01-10",
   "expiresAt": "2034-01-10"
+}
+```
+
+`country` is `BR`, `PT` or `ES`, and `type` is a code of that country. The full list, with the label, pattern, format and example of each type, comes from `GET /api/document-types`; the decisions behind it are in the [contract](contracts/documents-countries-status-files.md#b1-countries-and-document-types).
+
+| Country | Types |
+|---|---|
+| `BR` | `CPF`, `RG`, `CNH`, `PASSPORT`, `VOTER_ID`, `OTHER` |
+| `PT` | `CITIZEN_CARD`, `NIF`, `PASSPORT`, `SOCIAL_SECURITY`, `OTHER` |
+| `ES` | `DNI`, `NIE`, `PASSPORT`, `SOCIAL_SECURITY`, `OTHER` |
+
+Answer of `GET /api/document-types` (shortened):
+
+```json
+{
+  "countries": [
+    {
+      "code": "BR",
+      "name": "Brazil",
+      "types": [
+        { "code": "CPF", "label": "CPF", "pattern": "^[0-9]{11}$", "format": "11 digits", "example": "12345678909" },
+        { "code": "OTHER", "label": "Other", "pattern": null, "format": "Up to 50 characters", "example": null }
+      ]
+    }
+  ]
 }
 ```
 
@@ -111,7 +139,12 @@ Body of `POST` and `PUT`:
 
 - A document belongs to the user in the token. An owner id in the body is ignored.
 - Another user's document answers `404`, the same as a document that does not exist.
-- Type and number are required (at most 50 characters each), the name is required (at most 100), and the description is optional (at most 500). Text fields are trimmed, and a blank description is saved as `null`.
+- Country, type, name and number are required, and the description is optional (at most 500). The name is the user's own label, at most 100 characters. Text fields are trimmed, and a blank description is saved as `null`.
+- The country is chosen by the user, and the type must belong to that country (`DNI` with `BR` answers `TYPE_INVALID`). Codes are accepted in any case: `br` is saved as `BR`.
+- For every type except `OTHER`, the API removes spaces, dots, dashes and slashes from the number, turns letters into upper case, and checks the pattern of the type: `123.456.789-09` is saved as `12345678909`, and a number out of the pattern answers `NUMBER_INVALID`. Check digits are not validated.
+- `OTHER` keeps the number as typed (trimmed), at most 50 characters (`NUMBER_TOO_LONG`). It is the type for any document not in the list, like a birth certificate.
+- The checks run in this order, and the first error is returned: `COUNTRY_REQUIRED`, `COUNTRY_INVALID`, `TYPE_REQUIRED`, `TYPE_INVALID`, the name codes, `NUMBER_REQUIRED`, `NUMBER_TOO_LONG`, `NUMBER_INVALID`, then the description and date codes.
+- Documents saved before countries existed became `BR` + `OTHER`; their old free-text type is at the start of the description.
 - The issue date is required and cannot be in the future (one day of tolerance covers clients ahead of UTC).
 - The expiry date is optional. When it is sent, it must be after the issue date. An expired document can still be added.
 
@@ -129,7 +162,7 @@ Every error answer has the same shape, with a stable `code` for the client and a
 
 | Status | Codes |
 |---|---|
-| `400` | `INVALID_REQUEST`, `NAME_REQUIRED`, `NAME_TOO_LONG`, `EMAIL_REQUIRED`, `EMAIL_INVALID`, `PASSWORD_REQUIRED`, `PASSWORD_TOO_SHORT`, `PASSWORD_TOO_LONG`, `PASSWORDS_DO_NOT_MATCH`, `ROLE_INVALID`, `CANNOT_CHANGE_OWN_ROLE`, `CANNOT_DELETE_OWN_USER`, `CURRENT_PASSWORD_REQUIRED`, `CURRENT_PASSWORD_INCORRECT`, `NEW_PASSWORD_SAME_AS_CURRENT`, `REFRESH_TOKEN_REQUIRED`, `PAGE_INVALID`, `PAGE_SIZE_INVALID`, `TYPE_REQUIRED`, `TYPE_TOO_LONG`, `NUMBER_REQUIRED`, `NUMBER_TOO_LONG`, `DESCRIPTION_TOO_LONG`, `ISSUED_AT_REQUIRED`, `ISSUED_AT_IN_FUTURE`, `EXPIRES_AT_BEFORE_ISSUED_AT` |
+| `400` | `INVALID_REQUEST`, `NAME_REQUIRED`, `NAME_TOO_LONG`, `EMAIL_REQUIRED`, `EMAIL_INVALID`, `PASSWORD_REQUIRED`, `PASSWORD_TOO_SHORT`, `PASSWORD_TOO_LONG`, `PASSWORDS_DO_NOT_MATCH`, `ROLE_INVALID`, `CANNOT_CHANGE_OWN_ROLE`, `CANNOT_DELETE_OWN_USER`, `CURRENT_PASSWORD_REQUIRED`, `CURRENT_PASSWORD_INCORRECT`, `NEW_PASSWORD_SAME_AS_CURRENT`, `REFRESH_TOKEN_REQUIRED`, `PAGE_INVALID`, `PAGE_SIZE_INVALID`, `COUNTRY_REQUIRED`, `COUNTRY_INVALID`, `TYPE_REQUIRED`, `TYPE_INVALID`, `NUMBER_REQUIRED`, `NUMBER_TOO_LONG`, `NUMBER_INVALID`, `DESCRIPTION_TOO_LONG`, `ISSUED_AT_REQUIRED`, `ISSUED_AT_IN_FUTURE`, `EXPIRES_AT_BEFORE_ISSUED_AT` |
 | `401` | `INVALID_CREDENTIALS`, `INVALID_REFRESH_TOKEN`, `UNAUTHORIZED` |
 | `403` | `FORBIDDEN` |
 | `404` | `USER_NOT_FOUND`, `DOCUMENT_NOT_FOUND` |

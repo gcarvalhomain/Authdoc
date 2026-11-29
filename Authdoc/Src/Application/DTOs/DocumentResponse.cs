@@ -5,6 +5,7 @@ namespace Authdoc.Application.DTOs;
 public sealed record DocumentResponse
 {
     public required Guid Id { get; init; }
+    public required string Country { get; init; }
     public required string Type { get; init; }
     public required string Name { get; init; }
     public required string Number { get; init; }
@@ -19,6 +20,7 @@ public sealed record DocumentResponse
         return new DocumentResponse
         {
             Id = document.Id,
+            Country = document.Country,
             Type = document.Type,
             Name = document.Name,
             Number = document.Number,

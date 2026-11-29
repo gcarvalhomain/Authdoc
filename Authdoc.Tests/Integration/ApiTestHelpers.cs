@@ -41,7 +41,8 @@ public static class ApiTestHelpers
     {
         var response = await client.PostAsJsonAsync("/api/documents", new
         {
-            type = "Passport",
+            country = "BR",
+            type = "PASSPORT",
             name,
             number = "FZ123456",
             issuedAt = "2024-01-10",

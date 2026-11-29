@@ -22,7 +22,8 @@ public class DocumentServiceTests
         return new Document
         {
             OwnerId = ownerId,
-            Type = "Passport",
+            Country = "BR",
+            Type = "PASSPORT",
             Name = name,
             Number = "FZ123456",
             IssuedAt = new DateOnly(2024, 1, 10),
@@ -39,7 +40,8 @@ public class DocumentServiceTests
         var ownerId = Guid.NewGuid();
         var request = new CreateDocumentRequest
         {
-            Type = "Passport",
+            Country = "BR",
+            Type = "PASSPORT",
             Name = "My passport",
             Number = "FZ123456",
             IssuedAt = new DateOnly(2024, 1, 10)
@@ -54,6 +56,30 @@ public class DocumentServiceTests
         Assert.Equal(ownerId, saved.OwnerId);
         Assert.Equal("FZ123456", saved.Number);
         Assert.Null(saved.ExpiresAt);
+    }
+
+    [Fact]
+    public async Task CreateAsync_WithCountry_SavesCountry()
+    {
+        // Arrange
+        using var context = CreateContext();
+        var service = new DocumentService(context);
+        var request = new CreateDocumentRequest
+        {
+            Country = "ES",
+            Type = "DNI",
+            Name = "My DNI",
+            Number = "12345678Z",
+            IssuedAt = new DateOnly(2024, 1, 10)
+        };
+
+        // Act
+        var result = await service.CreateAsync(Guid.NewGuid(), request);
+
+        // Assert
+        var saved = await context.Documents.SingleAsync();
+        Assert.Equal("ES", saved.Country);
+        Assert.Equal("ES", result.Country);
     }
 
     [Fact]
@@ -164,7 +190,8 @@ public class DocumentServiceTests
         var service = new DocumentService(context);
         var request = new UpdateDocumentRequest
         {
-            Type = "Visa",
+            Country = "PT",
+            Type = "OTHER",
             Name = "Work visa",
             Number = "V-0042",
             IssuedAt = new DateOnly(2025, 3, 1)
@@ -191,7 +218,8 @@ public class DocumentServiceTests
         var service = new DocumentService(context);
         var request = new UpdateDocumentRequest
         {
-            Type = "Visa",
+            Country = "PT",
+            Type = "OTHER",
             Name = "Changed by another user",
             Number = "V-0042",
             IssuedAt = new DateOnly(2025, 3, 1)
