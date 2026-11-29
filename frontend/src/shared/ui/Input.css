@@ -40,6 +40,17 @@
   color: var(--color-danger);
 }
 
+/* The help text under a field, like "11 digits · Example: 12345678909". */
+.field-hint {
+  color: var(--color-text-secondary);
+}
+
+/* A select uses the same look as a text field. The extra space on the right
+   keeps the text away from the arrow of the browser. */
+.field-select {
+  padding-right: var(--space-32);
+}
+
 /* A text box with many lines: the user can make it taller, but not wider. */
 .field-textarea {
   resize: vertical;

@@ -1,5 +1,10 @@
 import { authRequest } from '../../api/session.ts'
-import type { DocumentRequest, DocumentResponse, PagedResponse } from '../../api/types.ts'
+import type {
+  DocumentRequest,
+  DocumentResponse,
+  DocumentTypesResponse,
+  PagedResponse,
+} from '../../api/types.ts'
 
 // One function per call of /api/documents, like features/auth/api.ts does for /api/auth.
 // Every route here needs a signed-in user, so all of them use authRequest.
@@ -23,6 +28,13 @@ export function getDocument(id: string): Promise<DocumentResponse> {
   // encodeURIComponent: the id comes from the address, so it is escaped
   // before it goes into the path.
   return authRequest<DocumentResponse>(`/documents/${encodeURIComponent(id)}`)
+}
+
+// The countries and their document types, with the number rule of each type.
+// The route is /api/document-types (not /api/documents/types), because
+// /api/documents/{id} would read "types" as an id.
+export function getDocumentTypes(): Promise<DocumentTypesResponse> {
+  return authRequest<DocumentTypesResponse>('/document-types')
 }
 
 // Saves a new document and returns it (201 Created).

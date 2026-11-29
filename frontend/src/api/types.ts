@@ -29,6 +29,10 @@ export type LoginResponse = {
 
 export type DocumentResponse = {
   id: string
+  // BR, PT or ES.
+  country: string
+  // A code of that country, like "CPF" or "PASSPORT". The label to show comes
+  // from GET /api/document-types.
   type: string
   name: string
   number: string
@@ -81,6 +85,7 @@ export type RefreshTokenRequest = {
 
 // Create and update of a document send the same fields, so one type is enough.
 export type DocumentRequest = {
+  country: string
   type: string
   name: string
   number: string
@@ -89,4 +94,27 @@ export type DocumentRequest = {
   // answers ISSUED_AT_REQUIRED; with an empty text ("") it answers INVALID_REQUEST.
   issuedAt?: string
   expiresAt: string | null
+}
+
+// The answer of GET /api/document-types: the countries and the document types of each one.
+export type DocumentTypesResponse = {
+  countries: CountryOption[]
+}
+
+export type CountryOption = {
+  code: string
+  name: string
+  // In the order the form shows them, with OTHER last.
+  types: DocumentTypeOption[]
+}
+
+export type DocumentTypeOption = {
+  code: string
+  label: string
+  // A regular expression for the number, or null for OTHER (any text).
+  // It uses only syntax that .NET and JavaScript read the same way.
+  pattern: string | null
+  // Help for the user, like "11 digits".
+  format: string
+  example: string | null
 }

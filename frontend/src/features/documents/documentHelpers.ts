@@ -1,4 +1,4 @@
-import type { DocumentRequest, DocumentResponse } from '../../api/types.ts'
+import type { DocumentRequest, DocumentResponse, DocumentTypeOption } from '../../api/types.ts'
 
 // ---------- The values of the document form ----------
 
@@ -6,7 +6,6 @@ import type { DocumentRequest, DocumentResponse } from '../../api/types.ts'
 // The form uses them so the user cannot type more. The API still checks them:
 // the browser limit is only a help, anyone can call the API without this page.
 export const documentLimits = {
-  type: 50,
   name: 100,
   number: 50,
   description: 500,
@@ -16,6 +15,9 @@ export const documentLimits = {
 // ("2026-11-22", or "" when the field is empty), so the form keeps strings
 // here and turns them into a DocumentRequest only when it saves.
 export type DocumentFormValues = {
+  // BR, PT or ES, or "" before the user chooses.
+  country: string
+  // A type code of that country, like "CPF", or "" before the user chooses.
   type: string
   name: string
   number: string
@@ -25,6 +27,7 @@ export type DocumentFormValues = {
 }
 
 export const emptyDocumentValues: DocumentFormValues = {
+  country: '',
   type: '',
   name: '',
   number: '',
@@ -38,6 +41,7 @@ export const emptyDocumentValues: DocumentFormValues = {
 // go into the fields as they are, with no time zone problem.
 export function toFormValues(document: DocumentResponse): DocumentFormValues {
   return {
+    country: document.country,
     type: document.type,
     name: document.name,
     number: document.number,
@@ -50,6 +54,7 @@ export function toFormValues(document: DocumentResponse): DocumentFormValues {
 // The body that the API expects. The API trims the texts itself.
 export function toDocumentRequest(values: DocumentFormValues): DocumentRequest {
   return {
+    country: values.country,
     type: values.type,
     name: values.name,
     number: values.number,
@@ -61,6 +66,40 @@ export function toDocumentRequest(values: DocumentFormValues): DocumentRequest {
     // An empty expiry date means "it does not expire".
     expiresAt: values.expiresAt === '' ? null : values.expiresAt,
   }
+}
+
+// ---------- The number rule of each type ----------
+
+// The characters people type to format a number, like "123.456.789-09".
+// The same list as Authdoc/Src/Validators/DocumentNumber.cs.
+// The dash is last in the brackets, so it means a dash and not a range.
+const numberSeparators = /[ ./-]/g
+
+// The same steps as the API: OTHER is only trimmed; any other type loses its
+// separators and gets upper case letters ("fz 123.456" becomes "FZ123456").
+export function normalizeDocumentNumber(typeCode: string, number: string): string {
+  if (typeCode === 'OTHER') {
+    return number.trim()
+  }
+
+  return number.replace(numberSeparators, '').toUpperCase()
+}
+
+// True when the number fits the pattern of the type, after the normalization.
+// A type with no pattern (OTHER) accepts any text, and an empty number is left
+// to the API, which answers NUMBER_REQUIRED.
+export function numberMatchesType(type: DocumentTypeOption, number: string): boolean {
+  const normalized = normalizeDocumentNumber(type.code, number)
+  if (type.pattern === null || normalized === '') {
+    return true
+  }
+
+  return new RegExp(type.pattern).test(normalized)
+}
+
+// The help text under the Number field, like "11 digits · Example: 12345678909".
+export function numberHint(type: DocumentTypeOption): string {
+  return type.example ? `${type.format} · Example: ${type.example}` : type.format
 }
 
 // ---------- Moving between the list and the form ----------
