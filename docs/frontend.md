@@ -32,7 +32,7 @@ The routes are in `frontend/src/app/App.tsx`.
 | `/register` | Public | Create an account. After it, the sign-in page opens with the email filled in |
 | `/account` | Signed in | My account: name, email, role and sign-up date, and a "Change password" link |
 | `/account/password` | Signed in | Change password. After it, the sign-in page opens with "Your password was changed" |
-| `/documents` | Signed in | My documents: 10 per page, with Edit and Delete in each row |
+| `/documents` | Signed in | My documents: 10 per page, as cards with the validity status, and Edit and Delete in each card |
 | `/documents/new` | Signed in | Add a document |
 | `/documents/:id/edit` | Signed in | Edit a document |
 | any other | Public | Page not found |
@@ -40,9 +40,12 @@ The routes are in `frontend/src/app/App.tsx`.
 ### My documents
 
 - The page number is in the address (`/documents?page=2`), so a reload or the Back button keeps the page. A wrong value opens page 1.
-- The page shows a loading text, a message when there are no documents, and the error with a "Try again" button when the call fails.
+- Each document is a card: the country code, the type label, the status badge, the name, the number and the two dates. The cards are in one column on a phone and two on a wider screen.
+- The status comes from the API and is shown as it comes: `Valid` in green, `ExpiringSoon` as "Expiring soon" in amber, `Expired` in red. The text always says the status, so the color is never the only signal.
+- The type label ("Passport" instead of `PASSPORT`) and the country name come from `GET /api/document-types`. The list does not wait for that call: while it loads, or when it fails, the card shows the codes. A screen reader reads the country name, not the code.
+- The page shows a spinner while it loads, a message with "Add your first document" when there are no documents, and the error with a "Try again" button when the call fails.
 - Dates without a time (`issuedAt`, `expiresAt`) are shown in UTC. Read as local time, `"2026-11-01"` would show as Oct 31 in Brazil (UTC-3).
-- Delete asks inside the row ("Delete this document?") first. After it, the list loads again with "Document deleted."; when the last document of a page is deleted, the page before opens.
+- Delete asks inside the card ("Delete this document?") first. After it, the list loads again with "Document deleted."; when the last document of a page is deleted, the page before opens.
 
 ### Add and edit
 
@@ -51,7 +54,6 @@ The routes are in `frontend/src/app/App.tsx`.
 - Choosing a type fills an empty name with its label ("Passport"). The user can change it, and a name the user typed is never replaced.
 - The Number field shows the format and an example of the type ("11 digits · Example: 12345678909"). Before it sends the form, the page cleans the number like the API (no spaces, dots, dashes or slashes, and upper case letters; `OTHER` is only trimmed) and tests the pattern of the type, so a wrong number shows its error at once. The number is sent as typed, and the API saves the clean form.
 - Documents saved before countries existed open as Brazil and Other.
-- Until the list becomes cards (F3 in the [contract](contracts/documents-countries-status-files.md)), the list shows the type code, like `CPF` or `OTHER`.
 - Each validation error of the API shows under its field (`COUNTRY_*` under Country, `TYPE_*` under Type, `NUMBER_*` under Number). The fields also stop at the API size limits; the API still checks them.
 - After a save, the list opens with "Document added." or "Document updated.".
 - A document that does not exist or belongs to another user shows "This document does not exist or was deleted.".
@@ -95,7 +97,7 @@ frontend/
     │   └── documents/        # List, add, edit and delete documents
     ├── pages/                # Pages of no feature: Home, Not found
     └── shared/
-        ├── ui/               # Shared components: Alert, Badge, Button, Card, EmptyState, Input, PageLayout, Spinner, TextArea
+        ├── ui/               # Shared components: Alert, Badge, Button, Card, EmptyState, Input, PageLayout, Select, Spinner, TextArea
         └── errors/           # The text for each error code, and the field of a form that shows it
 ```
 
