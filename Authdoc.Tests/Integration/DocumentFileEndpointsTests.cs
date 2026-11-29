@@ -68,6 +68,24 @@ public class DocumentFileEndpointsTests : IClassFixture<AuthdocApiFactory>
     }
 
     [Fact]
+    public async Task UploadFile_WithMultipartWithoutBoundary_Returns400FileRequired()
+    {
+        // Arrange
+        var (client, _) = await _factory.CreateUserClientAsync("file-no-boundary@gmail.com");
+        var document = await client.CreateDocumentAsync();
+        var body = new ByteArrayContent(PdfContent);
+        body.Headers.ContentType = new MediaTypeHeaderValue("multipart/form-data");
+
+        // Act
+        var response = await client.PutAsync($"/api/documents/{document.Id}/file", body);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var error = await response.Content.ReadFromJsonAsync<ErrorResponse>();
+        Assert.Equal("FILE_REQUIRED", error!.Code);
+    }
+
+    [Fact]
     public async Task UploadFile_WithoutFileField_Returns400FileRequired()
     {
         // Arrange

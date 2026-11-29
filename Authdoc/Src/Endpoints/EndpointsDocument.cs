@@ -139,6 +139,11 @@ public static class EndpointsDocument
                     // The body is larger than the request size limit below.
                     return Results.BadRequest(ApiErrors.FileTooLarge);
                 }
+                catch (InvalidDataException)
+                {
+                    // A multipart body that cannot be read, for example without its boundary.
+                    return Results.BadRequest(ApiErrors.FileRequired);
+                }
 
                 if (file is null || file.Length == 0)
                 {
