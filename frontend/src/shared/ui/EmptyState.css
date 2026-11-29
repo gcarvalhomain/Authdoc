@@ -1,0 +1,21 @@
+.empty-state {
+  padding: var(--space-48) var(--space-24);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  text-align: center;
+}
+
+.empty-state-title {
+  font-size: var(--size-h3);
+}
+
+.empty-state-text {
+  max-width: 420px;
+  margin: 0 auto;
+  color: var(--color-text-secondary);
+}
+
+.empty-state-action {
+  margin-top: var(--space-24);
+}

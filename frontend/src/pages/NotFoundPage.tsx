@@ -1,12 +1,22 @@
 import { Link } from 'react-router'
+import EmptyState from '../shared/ui/EmptyState.tsx'
 import PageLayout from '../shared/ui/PageLayout.tsx'
+import '../shared/ui/Button.css'
 
 function NotFoundPage() {
   return (
     <PageLayout>
-      <h1>Page not found</h1>
-      <p>The page you are looking for does not exist.</p>
-      <Link to="/">Go to the home page</Link>
+      <EmptyState
+        title="Page not found"
+        headingLevel={1}
+        action={
+          <Link className="button button-primary" to="/">
+            Go to the home page
+          </Link>
+        }
+      >
+        The page you are looking for does not exist.
+      </EmptyState>
     </PageLayout>
   )
 }

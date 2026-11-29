@@ -10,6 +10,7 @@ import {
 import { useAuth } from './AuthContext.ts'
 import Alert from '../../shared/ui/Alert.tsx'
 import Button from '../../shared/ui/Button.tsx'
+import Card from '../../shared/ui/Card.tsx'
 import Input from '../../shared/ui/Input.tsx'
 import PageLayout from '../../shared/ui/PageLayout.tsx'
 import './AuthPage.css'
@@ -69,7 +70,7 @@ function ChangePasswordPage() {
 
   return (
     <PageLayout>
-      <div className="auth-card">
+      <Card className="auth-card">
         <h1>Change password</h1>
         <p className="auth-subtitle">
           After the change, you need to sign in again on all your devices.
@@ -116,7 +117,7 @@ function ChangePasswordPage() {
         <p className="auth-footer">
           <Link to="/account">Back to my account</Link>
         </p>
-      </div>
+      </Card>
     </PageLayout>
   )
 }

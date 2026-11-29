@@ -27,7 +27,7 @@ The routes are in `frontend/src/app/App.tsx`.
 
 | Route | Access | Page |
 |---|---|---|
-| `/` | Public | Home, with links to sign in or create an account (or to the documents and the account, when signed in) |
+| `/` | Public | Home: what the vault does, an example of documents with their status, and links to create an account or sign in (or to the documents and the account, when signed in) |
 | `/login` | Public | Sign in. After it, the page the user tried to open, or `/account` |
 | `/register` | Public | Create an account. After it, the sign-in page opens with the email filled in |
 | `/account` | Signed in | My account: name, email, role and sign-up date, and a "Change password" link |
@@ -90,10 +90,19 @@ frontend/
     │   └── documents/        # List, add, edit and delete documents
     ├── pages/                # Pages of no feature: Home, Not found
     └── shared/
-        ├── ui/               # Shared components: Alert, Button, Input, TextArea, PageLayout
+        ├── ui/               # Shared components: Alert, Badge, Button, Card, EmptyState, Input, PageLayout, Spinner, TextArea
         └── errors/           # The text for each error code, and the field of a form that shows it
 ```
 
 The imports go in one direction: `app` → `features` and `pages` → `shared` and `api`. A feature does not import another feature; the only exception is `features/auth/AuthContext.ts`, because the whole app reads the signed-in user (for example, `PageLayout` shows the name). Code that two features need goes to `shared/`.
 
-The visual identity uses only system fonts, so the page loads nothing from the internet.
+## Visual identity
+
+The colors, fonts, sizes, spacing and shadows are CSS variables in `frontend/src/styles/index.css`. A component uses the variables, never a color of its own, so a change in that file changes the whole app.
+
+- **Fonts:** only system fonts, so the page loads nothing from the internet.
+- **Logo:** a shield with a keyhole, drawn as an SVG in `PageLayout`, in `--color-primary`.
+- **Status colors:** `Badge` has the variants `success` (green), `warning` (amber) and `danger` (red), for the validity status of a document, and `neutral` (grey). Amber text uses `--color-warning-text`, because `--color-warning` is too light for small text. The text of a badge always says the meaning, so the color is never the only signal.
+- **Keyboard:** every element shows an outline (`--focus-ring`) when it has the keyboard focus.
+- **Less motion:** `Spinner` stops turning when the system asks for reduced motion.
+- **Home:** the "A copy when you need it" card has a "Coming soon" badge until the file area (F4 in the [contract](contracts/documents-countries-status-files.md)) is merged.

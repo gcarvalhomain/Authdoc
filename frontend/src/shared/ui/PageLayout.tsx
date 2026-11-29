@@ -30,6 +30,13 @@ function PageLayout({ children }: PageLayoutProps) {
       <header className="page-header">
         <div className="page-header-content">
           <Link className="logo" to="/">
+            {/* A shield with a keyhole: a safe place for documents. aria-hidden, because
+                the text next to it already says the name to a screen reader. */}
+            <svg className="logo-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5l-8-3Z" fill="currentColor" />
+              <circle cx="12" cy="10.5" r="2.25" fill="var(--color-surface)" />
+              <path d="M11 12h2l.6 4.5h-3.2L11 12Z" fill="var(--color-surface)" />
+            </svg>
             Authdoc
           </Link>
 

@@ -1,5 +1,6 @@
 import { Navigate, Outlet, useLocation } from 'react-router'
 import PageLayout from '../../shared/ui/PageLayout.tsx'
+import Spinner from '../../shared/ui/Spinner.tsx'
 import { useAuth } from './AuthContext.ts'
 
 // A route that only a signed-in user can open. It works like RequireAuthorization()
@@ -17,7 +18,7 @@ function RequireAuth() {
   if (auth.status === 'loading') {
     return (
       <PageLayout>
-        <p>Loading...</p>
+        <Spinner />
       </PageLayout>
     )
   }

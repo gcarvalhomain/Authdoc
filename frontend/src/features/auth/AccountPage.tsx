@@ -5,6 +5,7 @@ import { getErrorMessage } from '../../shared/errors/errorMessages.ts'
 import type { UserResponse } from '../../api/types.ts'
 import Alert from '../../shared/ui/Alert.tsx'
 import PageLayout from '../../shared/ui/PageLayout.tsx'
+import Spinner from '../../shared/ui/Spinner.tsx'
 import '../../shared/ui/Button.css'
 import './AccountPage.css'
 
@@ -44,7 +45,7 @@ function AccountPage() {
       <h1>My account</h1>
 
       {error && <Alert variant="error">{error}</Alert>}
-      {!error && !user && <p>Loading...</p>}
+      {!error && !user && <Spinner />}
 
       {user && (
         <dl className="account-details">

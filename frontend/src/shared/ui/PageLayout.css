@@ -59,12 +59,22 @@
   white-space: nowrap;
 }
 
-/* The logo is only text for now. The final logo comes later. */
+/* The logo: a small shield in the brand color, and the name. */
 .logo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
   font-size: var(--size-h3);
   font-weight: 600;
   color: var(--color-text-primary);
   text-decoration: none;
+}
+
+.logo-mark {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  color: var(--color-primary);
 }
 
 .page-content {

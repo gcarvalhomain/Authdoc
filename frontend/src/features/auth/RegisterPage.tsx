@@ -10,6 +10,7 @@ import {
 import { useAuth } from './AuthContext.ts'
 import Alert from '../../shared/ui/Alert.tsx'
 import Button from '../../shared/ui/Button.tsx'
+import Card from '../../shared/ui/Card.tsx'
 import Input from '../../shared/ui/Input.tsx'
 import PageLayout from '../../shared/ui/PageLayout.tsx'
 import './AuthPage.css'
@@ -62,7 +63,7 @@ function RegisterPage() {
 
   return (
     <PageLayout>
-      <div className="auth-card">
+      <Card className="auth-card">
         <h1>Create account</h1>
         <p className="auth-subtitle">Keep your documents in one place.</p>
 
@@ -116,7 +117,7 @@ function RegisterPage() {
         <p className="auth-footer">
           Already have an account? <Link to="/login">Sign in</Link>
         </p>
-      </div>
+      </Card>
     </PageLayout>
   )
 }
