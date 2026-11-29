@@ -147,7 +147,65 @@ public class DocumentService
         _context.Documents.Remove(document);
         await _context.SaveChangesAsync();
 
+        // The file goes with the document. After the database, so a failure here
+        // leaves at most a file that nobody can reach, never a document without its file.
+        if (document.FileName is not null)
+        {
+            await _fileStorage.DeleteAsync(FilePath(document));
+        }
+
         return true;
+    }
+
+    // Opens the file of a document to download it.
+    public async Task<(DocumentFileResult Result, DocumentFileResponse? File, Stream? Content)> OpenFileAsync(Guid ownerId, Guid id)
+    {
+        var document = await FindOwnedAsync(ownerId, id);
+        if (document is null)
+        {
+            return (DocumentFileResult.DocumentNotFound, null, null);
+        }
+
+        var file = DocumentFileResponse.From(document);
+        if (file is null)
+        {
+            return (DocumentFileResult.FileNotFound, null, null);
+        }
+
+        var content = await _fileStorage.OpenReadAsync(FilePath(document));
+        if (content is null)
+        {
+            // The details say there is a file, but the storage has none.
+            return (DocumentFileResult.FileNotFound, null, null);
+        }
+
+        return (DocumentFileResult.Success, file, content);
+    }
+
+    // Removes the file of a document. The document stays.
+    public async Task<DocumentFileResult> DeleteFileAsync(Guid ownerId, Guid id)
+    {
+        var document = await FindOwnedAsync(ownerId, id);
+        if (document is null)
+        {
+            return DocumentFileResult.DocumentNotFound;
+        }
+
+        if (document.FileName is null)
+        {
+            return DocumentFileResult.FileNotFound;
+        }
+
+        await _fileStorage.DeleteAsync(FilePath(document));
+
+        document.FileName = null;
+        document.FileContentType = null;
+        document.FileSizeBytes = null;
+        document.FileUploadedAt = null;
+        document.UpdatedAt = DateTime.UtcNow;
+        await _context.SaveChangesAsync();
+
+        return DocumentFileResult.Success;
     }
 
     // A document of another user is treated as if it did not exist.
@@ -156,4 +214,11 @@ public class DocumentService
         return _context.Documents
             .FirstOrDefaultAsync(document => document.Id == id && document.OwnerId == ownerId);
     }
+}
+
+public enum DocumentFileResult
+{
+    Success,
+    DocumentNotFound,
+    FileNotFound
 }

@@ -200,4 +200,141 @@ public class DocumentFileEndpointsTests : IClassFixture<AuthdocApiFactory>
         var error = await response.Content.ReadFromJsonAsync<ErrorResponse>();
         Assert.Equal("UNAUTHORIZED", error!.Code);
     }
+
+    // A document of a new user, with a PDF named "scan.pdf".
+    private async Task<(HttpClient Client, UserResponse User, DocumentResponse Document)> DocumentWithFileAsync(string email)
+    {
+        var (client, user) = await _factory.CreateUserClientAsync(email);
+        var document = await client.CreateDocumentAsync();
+        var upload = await client.PutAsync($"/api/documents/{document.Id}/file", FileForm(PdfContent, "scan.pdf"));
+        upload.EnsureSuccessStatusCode();
+        return (client, user, document);
+    }
+
+    [Fact]
+    public async Task DownloadFile_WithFile_ReturnsTheSameBytesAsAttachment()
+    {
+        // Arrange
+        var (client, _, document) = await DocumentWithFileAsync("download-file@gmail.com");
+
+        // Act
+        var response = await client.GetAsync($"/api/documents/{document.Id}/file");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(PdfContent, await response.Content.ReadAsByteArrayAsync());
+        Assert.Equal("application/pdf", response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("attachment", response.Content.Headers.ContentDisposition?.DispositionType);
+        Assert.Equal("scan.pdf", response.Content.Headers.ContentDisposition?.FileNameStar);
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        Assert.Equal("nosniff", Assert.Single(response.Headers.GetValues("X-Content-Type-Options")));
+    }
+
+    [Fact]
+    public async Task DownloadFile_WithoutFile_Returns404FileNotFound()
+    {
+        // Arrange
+        var (client, _) = await _factory.CreateUserClientAsync("download-no-file@gmail.com");
+        var document = await client.CreateDocumentAsync();
+
+        // Act
+        var response = await client.GetAsync($"/api/documents/{document.Id}/file");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        var error = await response.Content.ReadFromJsonAsync<ErrorResponse>();
+        Assert.Equal("FILE_NOT_FOUND", error!.Code);
+    }
+
+    [Fact]
+    public async Task DownloadFile_OfAnotherUser_Returns404DocumentNotFound()
+    {
+        // Arrange
+        var (_, _, document) = await DocumentWithFileAsync("download-owner@gmail.com");
+        var (otherClient, _) = await _factory.CreateUserClientAsync("download-intruder@gmail.com");
+
+        // Act
+        var response = await otherClient.GetAsync($"/api/documents/{document.Id}/file");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        var error = await response.Content.ReadFromJsonAsync<ErrorResponse>();
+        Assert.Equal("DOCUMENT_NOT_FOUND", error!.Code);
+    }
+
+    [Fact]
+    public async Task DownloadFile_WithoutToken_Returns401Unauthorized()
+    {
+        // Arrange
+        var client = _factory.CreateClient();
+
+        // Act
+        var response = await client.GetAsync($"/api/documents/{Guid.NewGuid()}/file");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task DeleteFile_WithFile_Returns204AndRemovesTheFile()
+    {
+        // Arrange
+        var (client, user, document) = await DocumentWithFileAsync("delete-file@gmail.com");
+
+        // Act
+        var response = await client.DeleteAsync($"/api/documents/{document.Id}/file");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        var saved = await client.GetFromJsonAsync<DocumentResponse>($"/api/documents/{document.Id}");
+        Assert.Null(saved!.File);
+        Assert.Null(_factory.FileStorage.Find(StoragePath(user, document)));
+    }
+
+    [Fact]
+    public async Task DeleteFile_WithoutFile_Returns404FileNotFound()
+    {
+        // Arrange
+        var (client, _) = await _factory.CreateUserClientAsync("delete-no-file@gmail.com");
+        var document = await client.CreateDocumentAsync();
+
+        // Act
+        var response = await client.DeleteAsync($"/api/documents/{document.Id}/file");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        var error = await response.Content.ReadFromJsonAsync<ErrorResponse>();
+        Assert.Equal("FILE_NOT_FOUND", error!.Code);
+    }
+
+    [Fact]
+    public async Task DeleteFile_OfAnotherUser_Returns404AndKeepsTheFile()
+    {
+        // Arrange
+        var (_, owner, document) = await DocumentWithFileAsync("delete-file-owner@gmail.com");
+        var (otherClient, _) = await _factory.CreateUserClientAsync("delete-file-intruder@gmail.com");
+
+        // Act
+        var response = await otherClient.DeleteAsync($"/api/documents/{document.Id}/file");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        var error = await response.Content.ReadFromJsonAsync<ErrorResponse>();
+        Assert.Equal("DOCUMENT_NOT_FOUND", error!.Code);
+        Assert.Equal(PdfContent, _factory.FileStorage.Find(StoragePath(owner, document)));
+    }
+
+    [Fact]
+    public async Task DeleteDocument_WithFile_RemovesTheStoredFile()
+    {
+        // Arrange
+        var (client, user, document) = await DocumentWithFileAsync("delete-document-file@gmail.com");
+
+        // Act
+        var response = await client.DeleteAsync($"/api/documents/{document.Id}");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Null(_factory.FileStorage.Find(StoragePath(user, document)));
+    }
 }

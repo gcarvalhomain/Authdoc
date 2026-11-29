@@ -177,6 +177,50 @@ public static class EndpointsDocument
             .DisableAntiforgery()
             // 10 MB of file plus room for the multipart boundaries and headers.
             .WithMetadata(new RequestSizeLimitAttribute(UploadRequestSizeLimit));
+        app.MapGet("/api/documents/{id}/file", async (Guid id, HttpResponse response, ClaimsPrincipal currentUser, DocumentService documentService) =>
+            {
+                if (!TryGetUserId(currentUser, out var ownerId))
+                {
+                    return Results.Json(ApiErrors.Unauthorized, statusCode: StatusCodes.Status401Unauthorized);
+                }
+
+                var (result, file, content) = await documentService.OpenFileAsync(ownerId, id);
+                if (result == DocumentFileResult.DocumentNotFound)
+                {
+                    return Results.NotFound(ApiErrors.DocumentNotFound);
+                }
+
+                if (result == DocumentFileResult.FileNotFound)
+                {
+                    return Results.NotFound(ApiErrors.FileNotFound);
+                }
+
+                // A personal document must not stay in a browser or proxy cache, and the
+                // browser must not guess another type than the one the API checked.
+                response.Headers.CacheControl = "no-store";
+                response.Headers.XContentTypeOptions = "nosniff";
+
+                // fileDownloadName makes it "Content-Disposition: attachment" with the name.
+                // The stream is closed after it is sent.
+                return Results.File(content!, file!.ContentType, fileDownloadName: file.FileName);
+            })
+            .RequireAuthorization();
+        app.MapDelete("/api/documents/{id}/file", async (Guid id, ClaimsPrincipal currentUser, DocumentService documentService) =>
+            {
+                if (!TryGetUserId(currentUser, out var ownerId))
+                {
+                    return Results.Json(ApiErrors.Unauthorized, statusCode: StatusCodes.Status401Unauthorized);
+                }
+
+                var result = await documentService.DeleteFileAsync(ownerId, id);
+                return result switch
+                {
+                    DocumentFileResult.DocumentNotFound => Results.NotFound(ApiErrors.DocumentNotFound),
+                    DocumentFileResult.FileNotFound => Results.NotFound(ApiErrors.FileNotFound),
+                    _ => Results.NoContent()
+                };
+            })
+            .RequireAuthorization();
     }
 
     private const long UploadRequestSizeLimit = DocumentFile.MaxSizeBytes + 1024 * 1024;
