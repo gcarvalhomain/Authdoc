@@ -85,6 +85,7 @@ export type RefreshTokenRequest = {
 
 // Create and update of a document send the same fields, so one type is enough.
 export type DocumentRequest = {
+  country: string
   type: string
   name: string
   number: string
