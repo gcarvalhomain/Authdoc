@@ -14,6 +14,7 @@ import Spinner from '../../shared/ui/Spinner.tsx'
 import '../../shared/ui/Button.css'
 import {
   describeDocument,
+  formatFileSize,
   readMessage,
   statusBadge,
   type DocumentFormState,
@@ -304,6 +305,19 @@ function DocumentsList({
                     <dd>{document.expiresAt ? formatDateOnly(document.expiresAt) : 'Never'}</dd>
                   </div>
                 </dl>
+
+                {/* Only information here; the file actions are on the edit page. */}
+                <p className="document-card-file">
+                  {document.file ? (
+                    <>
+                      <span className="document-card-file-name">{document.file.fileName}</span>
+                      {' · '}
+                      {formatFileSize(document.file.sizeBytes)}
+                    </>
+                  ) : (
+                    'No file'
+                  )}
+                </p>
 
                 <div className="document-card-actions">
                   <DocumentActions
