@@ -58,7 +58,8 @@ public static class EndpointsDocument
                 return Results.Ok(document);
             })
             .RequireAuthorization();
-        app.MapGet("/api/documents", async (ClaimsPrincipal currentUser, DocumentService documentService, int page = 1, int pageSize = 10) =>
+        // ?status=Expired&status=ExpiringSoon: only documents with one of these statuses, the most urgent first.
+        app.MapGet("/api/documents", async (ClaimsPrincipal currentUser, DocumentService documentService, [FromQuery] string[]? status, int page = 1, int pageSize = 10) =>
             {
                 if (page < 1)
                 {
@@ -75,9 +76,30 @@ public static class EndpointsDocument
                     return Results.Json(ApiErrors.Unauthorized, statusCode: StatusCodes.Status401Unauthorized);
                 }
 
-                var documents = await documentService.ListAsync(ownerId, page, pageSize);
+                var statusError = ValidateStatuses(status, out var statuses);
+                if (statusError is not null)
+                {
+                    return Results.BadRequest(statusError);
+                }
+
+                var documents = await documentService.ListAsync(ownerId, page, pageSize, statuses);
 
                 return Results.Ok(documents);
+            })
+            .RequireAuthorization();
+
+        // A literal segment wins over a parameter in ASP.NET Core routing,
+        // so "summary" is never read as the {id} of /api/documents/{id}.
+        app.MapGet("/api/documents/summary", async (ClaimsPrincipal currentUser, DocumentService documentService) =>
+            {
+                if (!TryGetUserId(currentUser, out var ownerId))
+                {
+                    return Results.Json(ApiErrors.Unauthorized, statusCode: StatusCodes.Status401Unauthorized);
+                }
+
+                var summary = await documentService.GetSummaryAsync(ownerId);
+
+                return Results.Ok(summary);
             })
             .RequireAuthorization();
         app.MapPut("/api/documents/{id}", async (Guid id, UpdateDocumentRequest request, ClaimsPrincipal currentUser, DocumentService documentService) =>
@@ -250,6 +272,27 @@ public static class EndpointsDocument
         await using var stream = file.OpenReadStream();
         var read = await stream.ReadAtLeastAsync(header, header.Length, throwOnEndOfStream: false);
         return DocumentFile.DetectContentType(header.AsSpan(0, read));
+    }
+
+    // Each value must be the name of a status (any case). A number like "1" is refused too,
+    // although Enum.TryParse would accept it, because the contract lists only the names.
+    private static ErrorResponse? ValidateStatuses(string[]? values, out IReadOnlyCollection<DocumentStatus> statuses)
+    {
+        var parsed = new HashSet<DocumentStatus>();
+        statuses = parsed;
+
+        foreach (var value in values ?? [])
+        {
+            var isName = !string.IsNullOrWhiteSpace(value) && value.All(char.IsLetter);
+            if (!isName || !Enum.TryParse<DocumentStatus>(value, ignoreCase: true, out var documentStatus))
+            {
+                return ApiErrors.StatusInvalid;
+            }
+
+            parsed.Add(documentStatus);
+        }
+
+        return null;
     }
 
     private static bool TryGetUserId(ClaimsPrincipal currentUser, out Guid userId)

@@ -20,6 +20,7 @@ public static class ApiErrors
     public static readonly ErrorResponse RefreshTokenRequired = new() { Code = "REFRESH_TOKEN_REQUIRED", Message = "Refresh token is required" };
     public static readonly ErrorResponse PageInvalid = new() { Code = "PAGE_INVALID", Message = "Page must be 1 or greater" };
     public static readonly ErrorResponse PageSizeInvalid = new() { Code = "PAGE_SIZE_INVALID", Message = "Page size must be between 1 and 100" };
+    public static readonly ErrorResponse StatusInvalid = new() { Code = "STATUS_INVALID", Message = "Status must be Valid, ExpiringSoon or Expired" };
     public static readonly ErrorResponse CannotDeleteOwnUser = new() { Code = "CANNOT_DELETE_OWN_USER", Message = "You cannot delete your own user" };
     public static readonly ErrorResponse CountryRequired = new() { Code = "COUNTRY_REQUIRED", Message = "Country is required" };
     public static readonly ErrorResponse CountryInvalid = new() { Code = "COUNTRY_INVALID", Message = "Country must be BR, PT or ES" };
