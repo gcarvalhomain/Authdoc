@@ -141,6 +141,45 @@ export function describeDocument(
   return { countryName: country?.name ?? document.country, typeLabel: type?.label ?? document.type }
 }
 
+// ---------- The file of a document ----------
+
+// The upload limits of the API (see "Document files" in docs/api.md).
+export const fileLimits = {
+  maxBytes: 10 * 1024 * 1024,
+  // For <input accept>: the file picker shows these first.
+  accept: '.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png',
+}
+
+const acceptedFileTypes = ['application/pdf', 'image/jpeg', 'image/png']
+
+// The same checks as the API, before the upload, so the user does not wait for
+// 10 MB to travel just to see an error. The browser guesses the type from the file
+// name; the API looks at the first bytes of the file, so it still has the last word.
+// Returns the text of the error, or null when the file can be sent.
+export function checkFile(file: File): string | null {
+  if (file.size === 0) {
+    return 'The file is empty.'
+  }
+  if (file.size > fileLimits.maxBytes) {
+    return 'File must have at most 10 MB'
+  }
+  if (!acceptedFileTypes.includes(file.type)) {
+    return 'File must be a PDF, JPEG or PNG'
+  }
+  return null
+}
+
+// "482113" becomes "471 KB", like the sizes in a file explorer.
+export function formatFileSize(bytes: number): string {
+  if (bytes < 1024) {
+    return `${bytes} B`
+  }
+  if (bytes < 1024 * 1024) {
+    return `${Math.round(bytes / 1024)} KB`
+  }
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
 // ---------- Moving between the list and the form ----------
 //
 // React Router can send a hidden "state" with a navigation. It is not in the

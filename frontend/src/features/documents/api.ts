@@ -54,3 +54,29 @@ export function updateDocument(id: string, request: DocumentRequest): Promise<Do
     body: request,
   })
 }
+
+// ---------- The file of a document ----------
+
+// Sends the file and returns the document with its new file data.
+// A new upload replaces the old file.
+export function uploadDocumentFile(id: string, file: File): Promise<DocumentResponse> {
+  // FormData builds a multipart/form-data body, like an HTML form with
+  // <input type="file" name="file">. The API reads the part named "file".
+  const body = new FormData()
+  body.append('file', file)
+  return authRequest<DocumentResponse>(`/documents/${encodeURIComponent(id)}/file`, {
+    method: 'PUT',
+    body,
+  })
+}
+
+// The bytes of the file. A plain link cannot send the token, so the page
+// downloads it with fetch and shows it from memory (see DocumentFileArea).
+export function downloadDocumentFile(id: string): Promise<Blob> {
+  return authRequest<Blob>(`/documents/${encodeURIComponent(id)}/file`, { responseType: 'blob' })
+}
+
+// Removes the file; the document stays. The API answers 204 No Content.
+export function deleteDocumentFile(id: string): Promise<void> {
+  return authRequest<void>(`/documents/${encodeURIComponent(id)}/file`, { method: 'DELETE' })
+}

@@ -60,6 +60,15 @@ The routes are in `frontend/src/app/App.tsx`.
 - Choosing a type fills an empty name with its label ("Passport"). The user can change it, and a name the user typed is never replaced.
 - The Number field shows the format and an example of the type ("11 digits · Example: 12345678909"). Before it sends the form, the page cleans the number like the API (no spaces, dots, dashes or slashes, and upper case letters; `OTHER` is only trimmed) and tests the pattern of the type, so a wrong number shows its error at once. The number is sent as typed, and the API saves the clean form.
 - Documents saved before countries existed open as Brazil and Other.
+
+### The file of a document
+
+- The edit page has a **File** card under the form (`DocumentFileArea.tsx`). Each action talks to the API at once; it is not part of "Save changes", and the form keeps any text the user typed.
+- Without a file: "No file yet" and **Add file**. With a file: its name, size and date, and **Download**, **Print**, **Replace file** and **Remove file**. Remove asks first ("Remove this file? The document stays.").
+- Before an upload, the page checks the size (at most 10 MB, and not empty) and the type the browser gives (PDF, JPEG or PNG), so the user sees the error at once. The API checks the first bytes of the file, so a renamed file still answers `FILE_TYPE_INVALID`. A `413` with no JSON (a body cut by the web server) becomes `FILE_TOO_LARGE`.
+- The download needs the token, so a plain link cannot work. The page calls the route with `fetch` (`responseType: 'blob'` in `apiRequest`), makes a temporary address with `URL.createObjectURL`, and clicks a hidden link with the file name. **Print** opens a new tab during the click (a tab opened after an `await` would be blocked as a pop-up) and shows the file there, with the browser's own Print button. The temporary addresses are freed afterwards.
+- An upload sends a `FormData`. `apiRequest` then leaves `Content-Type` out, so the browser writes `multipart/form-data` with its boundary.
+- A new document gets its file on the edit page, after it is saved. Each card in the list shows the file name and size, or "No file".
 - Each validation error of the API shows under its field (`COUNTRY_*` under Country, `TYPE_*` under Type, `NUMBER_*` under Number). The fields also stop at the API size limits; the API still checks them.
 - After a save, the list opens with "Document added." or "Document updated.".
 - A document that does not exist or belongs to another user shows "This document does not exist or was deleted.".
@@ -118,4 +127,3 @@ The colors, fonts, sizes, spacing and shadows are CSS variables in `frontend/src
 - **Status colors:** `Badge` has the variants `success` (green), `warning` (amber) and `danger` (red), for the validity status of a document, and `neutral` (grey). Amber text uses `--color-warning-text`, because `--color-warning` is too light for small text. The text of a badge always says the meaning, so the color is never the only signal.
 - **Keyboard:** every element shows an outline (`--focus-ring`) when it has the keyboard focus.
 - **Less motion:** `Spinner` stops turning when the system asks for reduced motion.
-- **Home:** the "A copy when you need it" card has a "Coming soon" badge until the file area (F4 in the [contract](contracts/documents-countries-status-files.md)) is merged.

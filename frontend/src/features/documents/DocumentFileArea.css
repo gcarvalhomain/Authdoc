@@ -1,0 +1,43 @@
+.file-area-title {
+  font-size: var(--size-h3);
+}
+
+.file-area-intro {
+  margin: 0 0 var(--space-16);
+  color: var(--color-text-secondary);
+  font-size: var(--size-small);
+}
+
+/* The name and the details of the saved file, in a soft box. */
+.file-area-file {
+  margin-bottom: var(--space-16);
+  padding: var(--space-12) var(--space-16);
+  border-radius: var(--radius-control);
+  background: var(--color-bg);
+}
+
+.file-area-name {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.file-area-details {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--size-small);
+}
+
+.file-area-empty {
+  margin: 0 0 var(--space-16);
+  color: var(--color-text-secondary);
+}
+
+/* The buttons on one line; on a narrow screen they wrap. */
+.file-area-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-12);
+  margin-top: var(--space-12);
+}

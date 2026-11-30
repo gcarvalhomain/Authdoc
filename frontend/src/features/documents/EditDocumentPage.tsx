@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { getDocument, updateDocument } from './api.ts'
 import { documentNotFound, getErrorMessage } from '../../shared/errors/errorMessages.ts'
-import type { DocumentRequest, DocumentResponse } from '../../api/types.ts'
+import type { DocumentFile, DocumentRequest, DocumentResponse } from '../../api/types.ts'
 import Alert from '../../shared/ui/Alert.tsx'
 import PageLayout from '../../shared/ui/PageLayout.tsx'
+import DocumentFileArea from './DocumentFileArea.tsx'
 import DocumentForm from './DocumentForm.tsx'
 import {
   readReturnTo,
@@ -63,6 +64,14 @@ function EditDocumentPage() {
     navigate(returnTo, { state })
   }
 
+  // The file area saves at once, so the page keeps the new file data in the loaded
+  // document. The form keeps its own values, so text the user typed is not lost.
+  function handleFileChange(file: DocumentFile | null) {
+    setResult((current) =>
+      current?.status === 'loaded' ? { ...current, document: { ...current.document, file } } : current,
+    )
+  }
+
   // A wrong id gets the same message as a document that does not exist.
   const current: LoadResult | null = !isValidId
     ? { id, status: 'error', message: documentNotFound }
@@ -95,6 +104,17 @@ function EditDocumentPage() {
             submittingLabel="Saving..."
             onSave={handleSave}
             onCancel={() => navigate(returnTo)}
+          />
+        </div>
+      )}
+
+      {current?.status === 'loaded' && (
+        <div className="document-form-card">
+          <DocumentFileArea
+            documentId={current.document.id}
+            documentName={current.document.name}
+            file={current.document.file}
+            onFileChange={handleFileChange}
           />
         </div>
       )}

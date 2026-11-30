@@ -84,6 +84,22 @@
   margin: 0;
 }
 
+/* "passport.pdf · 471 KB" or "No file": small and grey, it is extra information. */
+.document-card-file {
+  display: flex;
+  min-width: 0;
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--size-small);
+  white-space: pre;
+}
+
+/* A long file name ends with "..." and keeps the size visible. */
+.document-card-file-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* Edit and Delete at the bottom right. margin-top: auto pushes them down
    when the card is taller than its content. */
 .document-card-actions {

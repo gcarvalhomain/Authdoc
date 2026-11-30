@@ -16,18 +16,26 @@ export class ApiError extends Error {
 
 export type RequestOptions = {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+  // An object goes as JSON. A FormData (a file upload) goes as multipart/form-data.
   body?: unknown
   token?: string
+  // 'json' (the default) reads the answer as JSON. 'blob' returns the raw
+  // bytes, like a downloaded file; then T is Blob.
+  responseType?: 'json' | 'blob'
 }
 
 // Calls the API and returns the JSON of the answer.
 // T is the type of that answer, for example:
 //   const login = await apiRequest<LoginResponse>('/auth/login', { method: 'POST', body })
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = 'GET', body, token } = options
+  const { method = 'GET', body, token, responseType = 'json' } = options
+  // A FormData is sent as it is, and the browser writes its own Content-Type
+  // (multipart/form-data with the "boundary" that separates the parts).
+  // Setting the header here would leave the boundary out, and the API could not read the file.
+  const isFormData = body instanceof FormData
 
   const headers: Record<string, string> = {}
-  if (body !== undefined) {
+  if (body !== undefined && !isFormData) {
     headers['Content-Type'] = 'application/json'
   }
   if (token) {
@@ -39,7 +47,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     response = await fetch(`/api${path}`, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : isFormData ? body : JSON.stringify(body),
     })
   } catch {
     // fetch fails like this only when no answer arrives at all (no network).
@@ -53,6 +61,15 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   // 204 No Content: the call worked and there is no body to read.
   if (response.status === 204) {
     return undefined as T
+  }
+
+  if (responseType === 'blob') {
+    try {
+      return (await response.blob()) as T
+    } catch {
+      // The connection dropped while the file arrived.
+      throw new ApiError(response.status, 'NETWORK_ERROR', 'Could not reach the server')
+    }
   }
 
   try {
@@ -101,6 +118,12 @@ async function readError(response: Response): Promise<ApiError> {
   // come from the API. 502, 503 and 504 mean that something in the middle (in
   // development, the Vite proxy) could not reach the API, for example because
   // the API is not running.
+  // 413: the web server cut a body far above the upload limit before it reached
+  // the API, so there is no JSON. The page checks the size first, so this is rare.
+  if (response.status === 413) {
+    return new ApiError(413, 'FILE_TOO_LARGE', 'File must have at most 10 MB')
+  }
+
   if (response.status >= 502 && response.status <= 504) {
     return new ApiError(response.status, 'NETWORK_ERROR', 'Could not reach the server')
   }
