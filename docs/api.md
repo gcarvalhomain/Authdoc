@@ -71,7 +71,8 @@ Every route works only on the documents of the user in the token. The `Admin` ro
 | Method | Route | Access | Description |
 |---|---|---|---|
 | `POST` | `/api/documents` | Authenticated | Adds a document and returns `201` with `Location` |
-| `GET` | `/api/documents?page=1&pageSize=10` | Authenticated | Lists the user's documents, oldest first (`pageSize` from 1 to 100) |
+| `GET` | `/api/documents?page=1&pageSize=10` | Authenticated | Lists the user's documents, oldest first (`pageSize` from 1 to 100). With `status` (see below), only the documents with that status, the earliest expiry date first |
+| `GET` | `/api/documents/summary` | Authenticated | How many documents are in each status, and up to 5 that need attention |
 | `GET` | `/api/documents/{id}` | Authenticated | Returns one document |
 | `PUT` | `/api/documents/{id}` | Authenticated | Replaces all the fields of a document |
 | `DELETE` | `/api/documents/{id}` | Authenticated | Deletes a document and returns `204` |
@@ -186,6 +187,29 @@ curl -X PUT http://localhost:5297/api/documents/<id>/file \
 - The expiry date is optional. When it is sent, it must be after the issue date. An expired document can still be added.
 - `status` is calculated on every answer and never saved: `Expired` when the expiry date is before today, `ExpiringSoon` when it is today or within the next 30 days, and `Valid` otherwise (also when there is no expiry date). "Today" is the date in UTC, so from 21:00 in Brazil (UTC-3) the API already counts the next day.
 
+### Expiry summary and status filter
+
+`GET /api/documents/summary` answers:
+
+```json
+{
+  "total": 5,
+  "valid": 2,
+  "expiringSoon": 2,
+  "expired": 1,
+  "needsAttention": [
+    { "id": "3ea7...", "country": "BR", "type": "PASSPORT", "name": "My passport", "expiresAt": "2026-11-29", "status": "Expired", "daysLeft": -1 },
+    { "id": "729b...", "country": "PT", "type": "NIF", "name": "NIF", "expiresAt": "2026-11-30", "status": "ExpiringSoon", "daysLeft": 0 }
+  ]
+}
+```
+
+- The counts use the same rule as `status`, and `valid + expiringSoon + expired = total`.
+- `needsAttention` has at most 5 documents that are `Expired` or `ExpiringSoon`, the earliest expiry date first. Its items are short on purpose: no number, description or file.
+- `daysLeft` is the expiry date minus today in days: `0` expires today, a negative number is the days since it expired.
+- `GET /api/documents?status=Expired&status=ExpiringSoon` lists only the documents with one of those statuses. `status` can repeat, accepts `Valid`, `ExpiringSoon` and `Expired` in any case, and answers `400 STATUS_INVALID` for any other value (also a number). With `status`, the order is the earliest expiry date first, and documents without one come last; the pagination counts only the filtered documents.
+- Nothing is saved: the summary and the filter are calculated on every request. The decisions are in the [contract](contracts/document-expiry-notifications.md).
+
 ### Document files
 
 - A document has at most one file: PDF, JPEG or PNG, up to 10 MB. Front and back go together in one PDF. A new upload replaces the old file.
@@ -210,7 +234,7 @@ Every error answer has the same shape, with a stable `code` for the client and a
 
 | Status | Codes |
 |---|---|
-| `400` | `INVALID_REQUEST`, `NAME_REQUIRED`, `NAME_TOO_LONG`, `EMAIL_REQUIRED`, `EMAIL_INVALID`, `PASSWORD_REQUIRED`, `PASSWORD_TOO_SHORT`, `PASSWORD_TOO_LONG`, `PASSWORDS_DO_NOT_MATCH`, `ROLE_INVALID`, `CANNOT_CHANGE_OWN_ROLE`, `CANNOT_DELETE_OWN_USER`, `CURRENT_PASSWORD_REQUIRED`, `CURRENT_PASSWORD_INCORRECT`, `NEW_PASSWORD_SAME_AS_CURRENT`, `REFRESH_TOKEN_REQUIRED`, `PAGE_INVALID`, `PAGE_SIZE_INVALID`, `COUNTRY_REQUIRED`, `COUNTRY_INVALID`, `TYPE_REQUIRED`, `TYPE_INVALID`, `NUMBER_REQUIRED`, `NUMBER_TOO_LONG`, `NUMBER_INVALID`, `DESCRIPTION_TOO_LONG`, `ISSUED_AT_REQUIRED`, `ISSUED_AT_IN_FUTURE`, `EXPIRES_AT_BEFORE_ISSUED_AT`, `FILE_REQUIRED`, `FILE_TOO_LARGE`, `FILE_TYPE_INVALID` |
+| `400` | `INVALID_REQUEST`, `NAME_REQUIRED`, `NAME_TOO_LONG`, `EMAIL_REQUIRED`, `EMAIL_INVALID`, `PASSWORD_REQUIRED`, `PASSWORD_TOO_SHORT`, `PASSWORD_TOO_LONG`, `PASSWORDS_DO_NOT_MATCH`, `ROLE_INVALID`, `CANNOT_CHANGE_OWN_ROLE`, `CANNOT_DELETE_OWN_USER`, `CURRENT_PASSWORD_REQUIRED`, `CURRENT_PASSWORD_INCORRECT`, `NEW_PASSWORD_SAME_AS_CURRENT`, `REFRESH_TOKEN_REQUIRED`, `PAGE_INVALID`, `PAGE_SIZE_INVALID`, `STATUS_INVALID`, `COUNTRY_REQUIRED`, `COUNTRY_INVALID`, `TYPE_REQUIRED`, `TYPE_INVALID`, `NUMBER_REQUIRED`, `NUMBER_TOO_LONG`, `NUMBER_INVALID`, `DESCRIPTION_TOO_LONG`, `ISSUED_AT_REQUIRED`, `ISSUED_AT_IN_FUTURE`, `EXPIRES_AT_BEFORE_ISSUED_AT`, `FILE_REQUIRED`, `FILE_TOO_LARGE`, `FILE_TYPE_INVALID` |
 | `401` | `INVALID_CREDENTIALS`, `INVALID_REFRESH_TOKEN`, `UNAUTHORIZED` |
 | `403` | `FORBIDDEN` |
 | `404` | `USER_NOT_FOUND`, `DOCUMENT_NOT_FOUND`, `FILE_NOT_FOUND` |
