@@ -90,7 +90,7 @@ function HomePage() {
         </Card>
         <Card>
           <h3>
-            A copy when you need it <Badge>Coming soon</Badge>
+            A copy when you need it
           </h3>
           <p>Keep a PDF or a photo of each document, ready to download and print if you lose the original.</p>
         </Card>
