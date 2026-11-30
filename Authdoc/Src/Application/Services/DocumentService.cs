@@ -1,5 +1,6 @@
 ﻿using Authdoc.Application.DTOs;
 using Authdoc.Data;
+using Authdoc.Models;
 using Authdoc.Models.Entities;
 using Authdoc.Storage;
 using Microsoft.EntityFrameworkCore;
@@ -72,9 +73,23 @@ public class DocumentService
         return DocumentResponse.From(document);
     }
 
-    public async Task<PagedResponse<DocumentResponse>> ListAsync(Guid ownerId, int page, int pageSize)
+    // statuses: when given, only documents with one of these statuses, the earliest expiry date
+    // first (no expiry date last). Without it, all the documents, the oldest first.
+    // today: the date of the rule; tests pass a fixed one, the API uses today in UTC.
+    public async Task<PagedResponse<DocumentResponse>> ListAsync(
+        Guid ownerId,
+        int page,
+        int pageSize,
+        IReadOnlyCollection<DocumentStatus>? statuses = null,
+        DateOnly? today = null)
     {
         var ownerDocuments = _context.Documents.Where(document => document.OwnerId == ownerId);
+        var isFiltered = statuses is { Count: > 0 };
+
+        if (isFiltered)
+        {
+            ownerDocuments = WithStatus(ownerDocuments, statuses!, today ?? TodayInUtc());
+        }
 
         var totalCount = await ownerDocuments.CountAsync();
 
@@ -86,9 +101,16 @@ public class DocumentService
         // A page after the last one has no items, so the query is not needed.
         if (skip < totalCount)
         {
-            documents = await ownerDocuments
-                .OrderBy(document => document.CreatedAt)
-                .ThenBy(document => document.Id)
+            var ordered = isFiltered
+                ? ownerDocuments
+                    .OrderBy(document => document.ExpiresAt == null)
+                    .ThenBy(document => document.ExpiresAt)
+                    .ThenBy(document => document.Id)
+                : ownerDocuments
+                    .OrderBy(document => document.CreatedAt)
+                    .ThenBy(document => document.Id);
+
+            documents = await ordered
                 .Skip((int)skip)
                 .Take(pageSize)
                 .ToListAsync();
@@ -101,6 +123,61 @@ public class DocumentService
             PageSize = pageSize,
             TotalCount = totalCount
         };
+    }
+
+    // The numbers of the user's documents by status, and the ones that need attention first.
+    public async Task<DocumentSummaryResponse> GetSummaryAsync(Guid ownerId, DateOnly? today = null)
+    {
+        var day = today ?? TodayInUtc();
+        var limit = ExpiringSoonLimit(day);
+        var ownerDocuments = _context.Documents.Where(document => document.OwnerId == ownerId);
+
+        var total = await ownerDocuments.CountAsync();
+        var expired = await ownerDocuments.CountAsync(document => document.ExpiresAt < day);
+        var expiringSoon = await ownerDocuments.CountAsync(document => document.ExpiresAt >= day && document.ExpiresAt <= limit);
+
+        // A document without an expiry date never matches "<= limit", so only dated ones come back.
+        var needsAttention = await ownerDocuments
+            .Where(document => document.ExpiresAt <= limit)
+            .OrderBy(document => document.ExpiresAt)
+            .ThenBy(document => document.Id)
+            .Take(DocumentSummaryResponse.NeedsAttentionLimit)
+            .ToListAsync();
+
+        return new DocumentSummaryResponse
+        {
+            Total = total,
+            Valid = total - expired - expiringSoon,
+            ExpiringSoon = expiringSoon,
+            Expired = expired,
+            NeedsAttention = needsAttention
+                .Select(document => DocumentAttentionResponse.From(document, document.ExpiresAt!.Value, day))
+                .ToList()
+        };
+    }
+
+    private static DateOnly TodayInUtc() => DateOnly.FromDateTime(DateTime.UtcNow);
+
+    // The last day that is still "expiring soon" (see DocumentValidity).
+    private static DateOnly ExpiringSoonLimit(DateOnly today) => today.AddDays(DocumentValidity.ExpiringSoonDays);
+
+    // The status rule of DocumentValidity, written as a database filter, so the pagination
+    // counts only the matching documents. A null ExpiresAt is false in every comparison,
+    // so a document without an expiry date is only "Valid".
+    private static IQueryable<Document> WithStatus(
+        IQueryable<Document> documents,
+        IReadOnlyCollection<DocumentStatus> statuses,
+        DateOnly today)
+    {
+        var limit = ExpiringSoonLimit(today);
+        var wantsValid = statuses.Contains(DocumentStatus.Valid);
+        var wantsExpiringSoon = statuses.Contains(DocumentStatus.ExpiringSoon);
+        var wantsExpired = statuses.Contains(DocumentStatus.Expired);
+
+        return documents.Where(document =>
+            (wantsValid && (document.ExpiresAt == null || document.ExpiresAt > limit)) ||
+            (wantsExpiringSoon && document.ExpiresAt >= today && document.ExpiresAt <= limit) ||
+            (wantsExpired && document.ExpiresAt < today));
     }
 
     public async Task<DocumentResponse?> GetByIdAsync(Guid ownerId, Guid id)
