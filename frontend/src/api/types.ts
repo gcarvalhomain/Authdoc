@@ -41,8 +41,20 @@ export type DocumentResponse = {
   expiresAt: string | null
   // Calculated by the API on every answer; the frontend shows it as it comes.
   status: DocumentStatus
+  // The copy of the document (PDF, JPEG or PNG), or null when there is none.
+  file: DocumentFile | null
   createdAt: string
   updatedAt: string
+}
+
+// The data of the file of a document. The file itself comes from
+// GET /api/documents/{id}/file.
+export type DocumentFile = {
+  fileName: string
+  // application/pdf, image/jpeg or image/png, from the first bytes of the file.
+  contentType: string
+  sizeBytes: number
+  uploadedAt: string
 }
 
 // Like an enum in C#, but TypeScript uses the texts themselves:
