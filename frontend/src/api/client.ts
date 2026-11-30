@@ -121,7 +121,7 @@ async function readError(response: Response): Promise<ApiError> {
   // 413: the web server cut a body far above the upload limit before it reached
   // the API, so there is no JSON. The page checks the size first, so this is rare.
   if (response.status === 413) {
-    return new ApiError(413, 'FILE_TOO_LARGE', 'File must be at most 10 MB')
+    return new ApiError(413, 'FILE_TOO_LARGE', 'File must have at most 10 MB')
   }
 
   if (response.status >= 502 && response.status <= 504) {
