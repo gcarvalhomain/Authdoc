@@ -37,6 +37,12 @@ The routes are in `frontend/src/app/App.tsx`.
 | `/documents/:id/edit` | Signed in | Edit a document |
 | any other | Public | Page not found |
 
+### Home
+
+- A signed-in user sees "Welcome back, {name}" only when the page knows that the person was here before: the account was created before today, or this browser already showed the Home page to this user. Otherwise it is the first visit, and the page says "Welcome, {name}" and invites the user to add the first document.
+- The mark is `authdoc.homeSeen.{userId}` in `localStorage` (`frontend/src/pages/welcome.ts`), one per user, so two people who share a browser do not mix. It holds no personal data. The text is decided when the page opens, so it does not change while the person reads it.
+- The API does not keep the last sign-in, so this is the best the frontend can tell. A `lastSignInAt` from the API would make it exact.
+
 ### My documents
 
 - The page number is in the address (`/documents?page=2`), so a reload or the Back button keeps the page. A wrong value opens page 1.
