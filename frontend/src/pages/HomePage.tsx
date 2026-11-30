@@ -1,9 +1,12 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
+import type { UserResponse } from '../api/types.ts'
 import { useAuth } from '../features/auth/AuthContext.ts'
 import Badge from '../shared/ui/Badge.tsx'
 import Card from '../shared/ui/Card.tsx'
 import PageLayout from '../shared/ui/PageLayout.tsx'
 import '../shared/ui/Button.css'
+import { isReturningUser, markHomeSeen } from './welcome.ts'
 import './HomePage.css'
 
 type PreviewDocument = {
@@ -23,22 +26,7 @@ function HomePage() {
   const { auth } = useAuth()
 
   if (auth.status === 'signedIn') {
-    return (
-      <PageLayout>
-        <section className="home-welcome">
-          <h1>Welcome back, {auth.user.name}</h1>
-          <p className="home-lead">Your documents are organized and in one place.</p>
-          <div className="home-actions">
-            <Link className="button button-primary" to="/documents">
-              My documents
-            </Link>
-            <Link className="button button-secondary" to="/account">
-              My account
-            </Link>
-          </div>
-        </section>
-      </PageLayout>
-    )
+    return <SignedInHome user={auth.user} />
   }
 
   return (
@@ -98,6 +86,46 @@ function HomePage() {
           <h3>Only yours</h3>
           <p>Each person sees only their own documents. Not even an admin can open them.</p>
         </Card>
+      </section>
+    </PageLayout>
+  )
+}
+
+type SignedInHomeProps = {
+  user: UserResponse
+}
+
+// The Home page of a signed-in user. It is its own component because it uses
+// hooks, and React needs the same hooks on every render: HomePage returns early
+// for a signed-in user, so the hooks cannot live there.
+function SignedInHome({ user }: SignedInHomeProps) {
+  // Decided once, when the page opens. The mark below would otherwise turn
+  // "Welcome" into "Welcome back" while the person is still reading it.
+  const [isReturning] = useState(() => isReturningUser(user))
+
+  useEffect(() => {
+    markHomeSeen(user.id)
+  }, [user.id])
+
+  return (
+    <PageLayout>
+      <section className="home-welcome">
+        <h1>
+          {isReturning ? 'Welcome back' : 'Welcome'}, {user.name}
+        </h1>
+        <p className="home-lead">
+          {isReturning
+            ? 'Your documents are organized and in one place.'
+            : 'Add your first document to keep it organized and see when it expires.'}
+        </p>
+        <div className="home-actions">
+          <Link className="button button-primary" to="/documents">
+            My documents
+          </Link>
+          <Link className="button button-secondary" to="/account">
+            My account
+          </Link>
+        </div>
       </section>
     </PageLayout>
   )
