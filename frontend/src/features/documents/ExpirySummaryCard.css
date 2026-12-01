@@ -1,0 +1,73 @@
+/* The card of the Home page, as wide as the welcome text. */
+.expiry-summary {
+  max-width: 640px;
+}
+
+.expiry-summary-loading {
+  max-width: 640px;
+  padding: var(--space-16) 0;
+}
+
+/* "All your documents are valid." with its badge on one line. */
+.expiry-summary-valid {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+}
+
+.expiry-summary-valid p {
+  margin: 0;
+}
+
+.expiry-summary-title {
+  margin: 0;
+  font-size: var(--size-h3);
+}
+
+/* The two counts side by side; on a narrow screen they wrap. */
+.expiry-summary-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  margin: var(--space-12) 0 0;
+}
+
+.expiry-summary-list {
+  margin: var(--space-12) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* One document per line: the name and the days on the left, the status on the right. */
+.expiry-summary-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+  padding: var(--space-12) 0;
+  border-top: 1px solid var(--color-border);
+}
+
+/* On a wide screen the days go next to the name; on a narrow one, under it. */
+.expiry-summary-item-text {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-12);
+  min-width: 0;
+}
+
+/* A long name breaks into lines instead of pushing the badge out of the card. */
+.expiry-summary-item-text a {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.expiry-summary-days {
+  color: var(--color-text-secondary);
+  font-size: var(--size-small);
+}
+
+.expiry-summary-more {
+  display: inline-block;
+  margin-top: var(--space-8);
+}

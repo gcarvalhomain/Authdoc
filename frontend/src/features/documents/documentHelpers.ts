@@ -211,6 +211,11 @@ export function formatFileSize(bytes: number): string {
 // React Router can send a hidden "state" with a navigation. It is not in the
 // address, and it is kept in the browser history of that page.
 
+// The "Needs attention" view of the list: only the expired and expiring soon documents.
+// The filter lives in the address, like the page number.
+export const attentionFilter = 'attention'
+export const attentionListPath = `/documents?filter=${attentionFilter}`
+
 // What the list sends to the form: the address of the list page to go back to.
 export type DocumentFormState = { returnTo: string }
 

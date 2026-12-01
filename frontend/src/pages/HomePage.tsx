@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import type { UserResponse } from '../api/types.ts'
 import { useAuth } from '../features/auth/AuthContext.ts'
+import ExpirySummaryCard from '../features/documents/ExpirySummaryCard.tsx'
 import Badge from '../shared/ui/Badge.tsx'
 import Card from '../shared/ui/Card.tsx'
 import PageLayout from '../shared/ui/PageLayout.tsx'
@@ -127,6 +128,9 @@ function SignedInHome({ user }: SignedInHomeProps) {
           </Link>
         </div>
       </section>
+
+      {/* The documents that expired or expire soon, from the API on every visit. */}
+      <ExpirySummaryCard />
     </PageLayout>
   )
 }
