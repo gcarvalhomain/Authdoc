@@ -53,6 +53,11 @@ The initial admin signs in the same way, with `admin@system.com` and the passwor
 | `POST` | `/api/auth/logout` | Public | Revokes the refresh token in the body (`{ "refreshToken": "..." }`) and returns `204` |
 | `GET` | `/api/auth/me` | Authenticated | Returns the current user, read from the database |
 | `PUT` | `/api/auth/password` | Authenticated | Changes the user's own password and ends every session of the user |
+| `POST` | `/api/auth/password/set` | Authenticated | Gives a first password to an account that has none (a Microsoft account): `{ "newPassword", "confirmationPassword" }`, `204` |
+| `GET` | `/api/auth/microsoft/start` | Public | Starts Sign in with Microsoft and redirects to Microsoft (see [Sign in with Microsoft](#sign-in-with-microsoft)) |
+| `GET` | `/api/auth/microsoft/callback` | Public | Microsoft comes back here; it always redirects to `/sign-in/microsoft#result=...` or `#error=...` |
+| `POST` | `/api/auth/microsoft/exchange` | Public | Trades the one-time result for a session: `{ "result": "..." }` |
+| `POST` | `/api/auth/microsoft/link` | Public | Links Microsoft to an existing account with its password: `{ "result": "...", "password": "..." }` |
 
 ### Users
 
@@ -164,6 +169,8 @@ curl -X PUT http://localhost:5297/api/documents/<id>/file \
 - A password longer than 128 characters is never hashed. It gets the same answer as a wrong password (`401 INVALID_CREDENTIALS` on sign-in, `400 CURRENT_PASSWORD_INCORRECT` on a password change).
 - Sign-up always creates a `User`. A role sent in the body is ignored, and the update route cannot change the role.
 - Only `PATCH /api/users/{id}/role` changes a role. An admin cannot change their own role or delete their own user, and the last admin cannot be demoted or deleted.
+- An account created by Sign in with Microsoft has no password. The password sign-in answers it like a wrong password (`401 INVALID_CREDENTIALS`, after the same hashing time), and a password change answers `400 PASSWORD_NOT_SET`. `POST /api/auth/password/set` gives it a first password, with the sign-up rules, as a second way in (`400 PASSWORD_ALREADY_SET` when it already has one).
+- Every user in an answer has `hasPassword` and `microsoftConnected`, so a client can show "Set a password" or "Change password".
 
 ### Sessions
 
@@ -172,6 +179,32 @@ curl -X PUT http://localhost:5297/api/documents/<id>/file \
 - A password change revokes every refresh token of the user and makes every older JWT stop working.
 - A used refresh token that comes back is treated as stolen: every session of the user ends (all refresh tokens and all JWTs), and the answer is `401 INVALID_REFRESH_TOKEN`. This alarm does not fire within 10 seconds after the token was used (two tabs or a retry), for an expired token, or a second time for the same token.
 - A role change or a user deletion works at once: the next request with an old token gets `401 UNAUTHORIZED`.
+
+### Sign in with Microsoft
+
+Personal Microsoft accounts (Outlook, Hotmail, Live) and work or school accounts can sign in. The API runs the whole OpenID Connect flow; Microsoft's tokens never reach the browser.
+
+1. The web app's button is a plain link to `GET /api/auth/microsoft/start`. The API saves a sign-in attempt (10 minutes, one use) and redirects to Microsoft.
+2. Microsoft sends the person back to `GET /api/auth/microsoft/callback`. The API trades the code for an ID token server to server, checks it, and redirects to `/sign-in/microsoft#result=<one-time code>`.
+3. The web app reads the code from the address and calls `POST /api/auth/microsoft/exchange`. The answer is one of three cases:
+   - **The Microsoft account is already linked:** `200` with a session, the same body as `POST /api/auth/login`.
+   - **New Microsoft account, email not used:** an account is created (no password, role `User`, the Microsoft name or the part of the email before `@`), linked, and `200` with a session.
+   - **The email belongs to an account that is not linked:** `409` with the email, and nothing is linked yet:
+
+     ```json
+     { "code": "ACCOUNT_LINK_REQUIRED", "message": "An account already uses this email. Enter its password once to connect Microsoft", "email": "maria@example.com" }
+     ```
+
+4. Only in the third case: `POST /api/auth/microsoft/link` with the same result and the account's password links Microsoft and answers `200` with a session.
+
+Rules:
+
+- The one-time result lives 10 minutes and works once. `exchange` uses it in the first two cases; in the third it stays for `link`, which uses it on success. After 5 wrong passwords it stops working. An unknown, used or expired result answers `400 MICROSOFT_RESULT_INVALID`.
+- A wrong password on `link` answers `401 INVALID_CREDENTIALS`. An account already linked to another Microsoft account answers `409 MICROSOFT_ALREADY_LINKED`, and nothing is linked.
+- The Microsoft account is identified by its tenant and object ids, never by its email. A later sign-in does not change the Authdoc email or name, even if they changed at Microsoft.
+- The email is compared in lowercase, so `Maria@Outlook.com` finds `maria@outlook.com`.
+- The callback always redirects to `/sign-in/microsoft` with one of these reasons when it fails: `#error=cancelled` (the person said no at Microsoft), `#error=unavailable` (the feature is not configured), `#error=email_not_verified` (Microsoft did not prove the email, see [Security](security.md#sign-in-with-microsoft)), or `#error=failed` (anything else; the details go to the log). The redirect never carries another address.
+- Without the `Authentication:Microsoft` settings the feature is off: `start` redirects to `#error=unavailable`, and everything else works (see [Development](development.md#sign-in-with-microsoft)).
 
 ### Documents
 
@@ -221,7 +254,7 @@ curl -X PUT http://localhost:5297/api/documents/<id>/file \
 
 ### Limits
 
-- Sign-up, sign-in and password change: 5 requests per minute per IP. Refresh and logout: 30. Above that, the answer is `429`.
+- Sign-up, sign-in, password change, setting a password and the Microsoft `start`, `exchange` and `link`: 5 requests per minute per IP. Refresh and logout: 30. Above that, the answer is `429`.
 - File upload: one file of at most 10 MB per request.
 
 ## Error format
@@ -234,11 +267,11 @@ Every error answer has the same shape, with a stable `code` for the client and a
 
 | Status | Codes |
 |---|---|
-| `400` | `INVALID_REQUEST`, `NAME_REQUIRED`, `NAME_TOO_LONG`, `EMAIL_REQUIRED`, `EMAIL_INVALID`, `PASSWORD_REQUIRED`, `PASSWORD_TOO_SHORT`, `PASSWORD_TOO_LONG`, `PASSWORDS_DO_NOT_MATCH`, `ROLE_INVALID`, `CANNOT_CHANGE_OWN_ROLE`, `CANNOT_DELETE_OWN_USER`, `CURRENT_PASSWORD_REQUIRED`, `CURRENT_PASSWORD_INCORRECT`, `NEW_PASSWORD_SAME_AS_CURRENT`, `REFRESH_TOKEN_REQUIRED`, `PAGE_INVALID`, `PAGE_SIZE_INVALID`, `STATUS_INVALID`, `COUNTRY_REQUIRED`, `COUNTRY_INVALID`, `TYPE_REQUIRED`, `TYPE_INVALID`, `NUMBER_REQUIRED`, `NUMBER_TOO_LONG`, `NUMBER_INVALID`, `DESCRIPTION_TOO_LONG`, `ISSUED_AT_REQUIRED`, `ISSUED_AT_IN_FUTURE`, `EXPIRES_AT_BEFORE_ISSUED_AT`, `FILE_REQUIRED`, `FILE_TOO_LARGE`, `FILE_TYPE_INVALID` |
+| `400` | `INVALID_REQUEST`, `NAME_REQUIRED`, `NAME_TOO_LONG`, `EMAIL_REQUIRED`, `EMAIL_INVALID`, `PASSWORD_REQUIRED`, `PASSWORD_TOO_SHORT`, `PASSWORD_TOO_LONG`, `PASSWORDS_DO_NOT_MATCH`, `ROLE_INVALID`, `CANNOT_CHANGE_OWN_ROLE`, `CANNOT_DELETE_OWN_USER`, `CURRENT_PASSWORD_REQUIRED`, `CURRENT_PASSWORD_INCORRECT`, `NEW_PASSWORD_SAME_AS_CURRENT`, `PASSWORD_ALREADY_SET`, `PASSWORD_NOT_SET`, `MICROSOFT_RESULT_INVALID`, `REFRESH_TOKEN_REQUIRED`, `PAGE_INVALID`, `PAGE_SIZE_INVALID`, `STATUS_INVALID`, `COUNTRY_REQUIRED`, `COUNTRY_INVALID`, `TYPE_REQUIRED`, `TYPE_INVALID`, `NUMBER_REQUIRED`, `NUMBER_TOO_LONG`, `NUMBER_INVALID`, `DESCRIPTION_TOO_LONG`, `ISSUED_AT_REQUIRED`, `ISSUED_AT_IN_FUTURE`, `EXPIRES_AT_BEFORE_ISSUED_AT`, `FILE_REQUIRED`, `FILE_TOO_LARGE`, `FILE_TYPE_INVALID` |
 | `401` | `INVALID_CREDENTIALS`, `INVALID_REFRESH_TOKEN`, `UNAUTHORIZED` |
 | `403` | `FORBIDDEN` |
 | `404` | `USER_NOT_FOUND`, `DOCUMENT_NOT_FOUND`, `FILE_NOT_FOUND` |
-| `409` | `EMAIL_ALREADY_IN_USE`, `LAST_ADMIN` |
+| `409` | `EMAIL_ALREADY_IN_USE`, `LAST_ADMIN`, `ACCOUNT_LINK_REQUIRED` (its body also has `email`), `MICROSOFT_ALREADY_LINKED` |
 | `429` | `TOO_MANY_REQUESTS` |
 | `500` | `INTERNAL_ERROR` |
 

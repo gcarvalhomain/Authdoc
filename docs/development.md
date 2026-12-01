@@ -22,6 +22,9 @@ The settings that are not secret are in `Authdoc/appsettings.json`:
 | `RateLimiting:RegisterPermitLimit` | `5` | Sign-up, per minute per IP |
 | `RateLimiting:RefreshPermitLimit` | `30` | Refresh and logout, per minute per IP |
 | `FORWARDEDHEADERS_ENABLED` | `true` (`false` in `appsettings.Development.json`) | Reads the client IP from the `X-Forwarded-For` header of the Azure proxy (see below) |
+| `Authentication:Microsoft:ClientId` | empty (feature off) | The Application (client) id of the app registration in Microsoft Entra. Public, not a secret |
+| `Authentication:Microsoft:RedirectUri` | `http://localhost:5173/api/auth/microsoft/callback` in `appsettings.Development.json` | Where Microsoft sends the person back. Must be one of the redirect URIs of the app registration |
+| `Authentication:Microsoft:Authority` | `https://login.microsoftonline.com/common/v2.0` | `common`: personal and work or school accounts |
 
 ### Client IP behind the Azure proxy
 
@@ -39,6 +42,7 @@ The secrets are never in the repository. In development they come from [User Sec
 | Initial admin password | `SeedData__AdminPassword` | While no admin exists |
 | Connection string | `ConnectionStrings__DefaultConnection` | Outside your machine |
 | File storage connection string | `ConnectionStrings__FileStorage` | Outside your machine (development uses Azurite) |
+| Microsoft client secret | `Authentication__Microsoft__ClientSecret` | Only for Sign in with Microsoft |
 
 ### JWT signing key
 
@@ -90,6 +94,44 @@ az webapp config appsettings set --name <app-name> --resource-group <resource-gr
 ```
 
 Do this before the deploy of a version with file storage, or the API stops at start-up (HTTP 500.30).
+
+### Sign in with Microsoft
+
+The feature is **off** until the client id, the client secret and the redirect URI are all set. Without them the API starts normally, password sign-in works, and `GET /api/auth/microsoft/start` redirects to `/sign-in/microsoft#error=unavailable`. The tests use a fake Microsoft and need no setup.
+
+To turn it on, create one app registration in Microsoft Entra, once. It is free, with no charge per sign-in, and one registration serves both production and your machine:
+
+1. **Azure portal → Microsoft Entra ID → App registrations → New registration.**
+   - Name: `Authdoc`.
+   - Supported account types: **Accounts in any organizational directory and personal Microsoft accounts**.
+   - Redirect URI: platform **Web**, `https://<app-host>/api/auth/microsoft/callback` (the production address).
+   - After it is created, open **Authentication** and add a second Web redirect URI: `http://localhost:5173/api/auth/microsoft/callback`.
+2. **Overview:** copy the **Application (client) ID**.
+3. **Certificates & secrets → New client secret.** Write down its expiry date (at most 2 years). Copy the **Value** (not the Secret ID); it is shown only once. Never paste it in a chat, an issue or a commit.
+4. **Token configuration → Add optional claim → ID:** select `email` and `xms_edov`. Accept the Microsoft Graph `email` permission when the portal asks. Without `xms_edov`, work or school accounts get `#error=email_not_verified`.
+
+**On your machine**, in User Secrets (type the secret in your own terminal):
+
+```bash
+cd Authdoc
+dotnet user-secrets set "Authentication:Microsoft:ClientId" "<client-id>"
+dotnet user-secrets set "Authentication:Microsoft:ClientSecret" "<client-secret-value>"
+```
+
+`appsettings.Development.json` already has the redirect URI for the Vite address (`http://localhost:5173`). The flow must go through the web app, because the callback goes back to its `/sign-in/microsoft` page: start the API and `npm run dev`, then open `http://localhost:5173`. If Vite runs on another port, set `Authentication:Microsoft:RedirectUri` in User Secrets and add the same URI to the app registration.
+
+**In Azure**, give the three settings to the App Service:
+
+```powershell
+$secret = Read-Host "Client secret value" -MaskInput
+# -o none: without it, the command prints every app setting of the site, secrets included.
+az webapp config appsettings set --name <app-name> --resource-group <resource-group> -o none --settings `
+  "Authentication__Microsoft__ClientId=<client-id>" `
+  "Authentication__Microsoft__ClientSecret=$secret" `
+  "Authentication__Microsoft__RedirectUri=https://<app-host>/api/auth/microsoft/callback"
+```
+
+When the secret expires, Sign in with Microsoft stops (`#error=failed`, and the log says Microsoft refused the code) until a new secret is set in the same places. Password sign-in keeps working.
 
 ## The first admin
 
