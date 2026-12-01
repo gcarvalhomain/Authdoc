@@ -15,6 +15,7 @@ It is a portfolio project, built to practice a complete and secure backend, a fr
 **Users and access**
 
 - Public sign-up, sign-in and sign-out, with JWT access tokens and refresh tokens (rotation and revocation)
+- Sign in with Microsoft (personal, work or school accounts). It connects to an existing account only after its password is confirmed once, and an account made with Microsoft can set a password as a second way in
 - Password change that ends every session of the user at once
 - Two roles: `User` and `Admin`. Admins list, edit, delete and promote users, and the last admin is always protected
 - Rate limiting on sign-up, sign-in, password change, refresh and logout
@@ -27,7 +28,7 @@ It is a portfolio project, built to practice a complete and secure backend, a fr
 
 **Web app**
 
-- Sign-in, sign-up, my account, change password, and the pages to list, add, edit and delete documents
+- Sign-in (email and password, or Microsoft), sign-up, my account, change or set a password, and the pages to list, add, edit and delete documents
 - The session survives a page reload and refreshes its token on its own
 - Expiry notices in the app: a "Needs attention" card on the Home page, and a line on the list that opens only the expired and expiring soon documents
 
@@ -118,7 +119,8 @@ The first admin is `admin@system.com`, with the password from step 1. [Developme
 
 | Area | Routes | Access |
 |---|---|---|
-| Auth | `POST /api/auth/register`, `login`, `refresh`, `logout`; `GET /api/auth/me`; `PUT /api/auth/password` | Public, except `me` and `password` |
+| Auth | `POST /api/auth/register`, `login`, `refresh`, `logout`; `GET /api/auth/me`; `PUT /api/auth/password`; `POST /api/auth/password/set` | Public, except `me` and the two `password` routes |
+| Sign in with Microsoft | `GET /api/auth/microsoft/start`, `callback`; `POST /api/auth/microsoft/exchange`, `link` | Public (the browser that started the sign-in) |
 | Users | `GET`, `PUT`, `DELETE /api/users/{id}`, `GET /api/users`, `PATCH /api/users/{id}/role` | Admin |
 | Documents | `POST`, `GET /api/documents`, `GET /api/documents/summary`, `GET`, `PUT`, `DELETE /api/documents/{id}` | Signed-in user, own documents only |
 
@@ -134,6 +136,7 @@ The full list of routes, rules and error codes is in the [API reference](docs/ap
 
 - Every request checks in the database that the user of the token still exists, with the same role and the same **security stamp**. So a deleted user, a changed role or a changed password blocks old tokens at once.
 - Refresh tokens are stored only as hashes and work only once, even with two requests at the same time. A used token that comes back ends every session of the user, because it means someone has a copy.
+- Sign in with Microsoft runs on the server (authorization code with PKCE and a client secret) and checks the signature, issuer, audience and nonce of the ID token. The account is tied to the Microsoft tenant and object id, never to the email alone, and an email that Microsoft did not verify never opens an existing account.
 - Every document query filters by the user id from the token, never from the request.
 - Secrets live in User Secrets or environment variables, never in the repository.
 
@@ -149,6 +152,7 @@ The details and the known limitations are in [Security](docs/security.md).
 - [x] Refresh token reuse detection
 - [x] Rate limiting per client IP behind the Azure proxy
 - [x] Production deploy on Azure (API and web app, one address)
+- [x] Sign in with Microsoft
 - [ ] Email confirmation
 - [ ] Admin area in the web app
 - [x] Expiry notifications in the app

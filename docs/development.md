@@ -131,6 +131,8 @@ az webapp config appsettings set --name <app-name> --resource-group <resource-gr
   "Authentication__Microsoft__RedirectUri=https://<app-host>/api/auth/microsoft/callback"
 ```
 
+If Microsoft answers "The client does not exist or is not enabled for consumers", check two things: the `ClientId` setting is the Application (client) ID (a GUID), not the secret, and the supported account types include personal Microsoft accounts (`az ad app show --id <client-id> --query signInAudience` must print `AzureADandPersonalMicrosoftAccount`).
+
 When the secret expires, Sign in with Microsoft stops (`#error=failed`, and the log says Microsoft refused the code) until a new secret is set in the same places. Password sign-in keeps working.
 
 ## The first admin
