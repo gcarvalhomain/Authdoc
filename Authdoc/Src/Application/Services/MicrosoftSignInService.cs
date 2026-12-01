@@ -367,13 +367,28 @@ public class MicrosoftSignInService
     }
 
     // Expired rows are removed when a new attempt is written, so the free database does not grow.
+    // Saved on its own: when two starts run at once (a double click), both try to delete the same
+    // rows, and the second delete finds nothing. That is fine, so the new attempt is still saved.
     private async Task RemoveExpiredAttemptsAsync(DateTime now)
     {
         var expired = await _context.MicrosoftSignIns
             .Where(signIn => signIn.ExpiresAt <= now && (signIn.ResultExpiresAt == null || signIn.ResultExpiresAt <= now))
             .ToListAsync();
 
+        if (expired.Count == 0)
+        {
+            return;
+        }
+
         _context.MicrosoftSignIns.RemoveRange(expired);
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            _context.ChangeTracker.Clear(); // Another request removed them first.
+        }
     }
 
     // The name from Microsoft, cut to the limit; without one, the part of the email before the "@".

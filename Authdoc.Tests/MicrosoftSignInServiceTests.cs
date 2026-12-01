@@ -8,6 +8,7 @@ using Authdoc.Models.Entities;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -31,13 +32,36 @@ public class MicrosoftSignInServiceTests
         _service = CreateService(_context, _microsoft, configured: true);
     }
 
-    private static ManagerDbContext CreateContext()
+    // Two contexts with the same database name act like two requests.
+    private static ManagerDbContext CreateContext(string? databaseName = null, params IInterceptor[] interceptors)
     {
         var options = new DbContextOptionsBuilder<ManagerDbContext>()
-            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .UseInMemoryDatabase(databaseName ?? Guid.NewGuid().ToString())
+            .AddInterceptors(interceptors)
             .Options;
 
         return new ManagerDbContext(options);
+    }
+
+    // Plays "another request" that deletes the expired attempts just before this context saves.
+    private sealed class OtherRequestRemovesExpiredAttemptsFirst(string databaseName) : SaveChangesInterceptor
+    {
+        private bool _done;
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            var deletesAttempts = eventData.Context!.ChangeTracker.Entries<MicrosoftSignIn>().Any(entry => entry.State == EntityState.Deleted);
+            if (!_done && deletesAttempts)
+            {
+                _done = true;
+                using var otherRequest = CreateContext(databaseName);
+                otherRequest.MicrosoftSignIns.RemoveRange(otherRequest.MicrosoftSignIns.Where(attempt => attempt.ExpiresAt <= DateTime.UtcNow));
+                await otherRequest.SaveChangesAsync(cancellationToken);
+            }
+
+            return result;
+        }
     }
 
     private static MicrosoftSignInService CreateService(ManagerDbContext context, FakeMicrosoftIdentityClient microsoft, bool configured)
@@ -211,6 +235,37 @@ public class MicrosoftSignInServiceTests
         // Assert
         Assert.Equal(MicrosoftLinkStatus.Invalid, link.Status);
         Assert.Empty(_context.ExternalLogins);
+    }
+
+    [Fact]
+    public async Task StartAsync_AnotherRequestRemovedTheExpiredAttemptsFirst_StillStarts()
+    {
+        // Arrange
+        // A double click on the button: two starts clean the same expired rows at the same moment.
+        var databaseName = Guid.NewGuid().ToString();
+        using (var setup = CreateContext(databaseName))
+        {
+            setup.MicrosoftSignIns.Add(new MicrosoftSignIn
+            {
+                StateHash = "old",
+                Nonce = "n",
+                CodeVerifier = "v",
+                CreatedAt = DateTime.UtcNow.AddHours(-2),
+                ExpiresAt = DateTime.UtcNow.AddHours(-1)
+            });
+            await setup.SaveChangesAsync();
+        }
+
+        using var context = CreateContext(databaseName, new OtherRequestRemovesExpiredAttemptsFirst(databaseName));
+        var service = CreateService(context, new FakeMicrosoftIdentityClient(), configured: true);
+
+        // Act
+        var start = await service.StartAsync(currentBrowserBinding: null);
+
+        // Assert
+        Assert.NotNull(start);
+        using var check = CreateContext(databaseName);
+        Assert.NotEqual("old", Assert.Single(check.MicrosoftSignIns).StateHash);
     }
 
     [Fact]
