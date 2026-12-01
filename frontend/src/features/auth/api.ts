@@ -4,7 +4,10 @@ import type {
   ChangePasswordRequest,
   LoginRequest,
   LoginResponse,
+  MicrosoftExchangeRequest,
+  MicrosoftLinkRequest,
   RegisterUserRequest,
+  SetPasswordRequest,
   UserResponse,
 } from '../../api/types.ts'
 
@@ -28,6 +31,33 @@ export function logout(refreshToken: string): Promise<void> {
 // the refresh tokens are revoked and the access tokens stop working.
 export function changePassword(request: ChangePasswordRequest): Promise<void> {
   return authRequest<void>('/auth/password', { method: 'PUT', body: request })
+}
+
+// Gives the first password to an account that has none (204 No Content).
+// Unlike a change, it ends no session: nobody could have known a password that did not exist.
+export function setPassword(request: SetPasswordRequest): Promise<void> {
+  return authRequest<void>('/auth/password/set', { method: 'POST', body: request })
+}
+
+// Sign in with Microsoft. The button is a plain link to /api/auth/microsoft/start (the
+// browser must follow the redirects to Microsoft and back), so it has no function here.
+// When Microsoft sends the person back, the API redirects to /sign-in/microsoft#result=...
+// and that page trades the code for a session with one of the two calls below.
+// Both work only once, and only in the browser that started the sign-in: fetch sends
+// the HttpOnly cookie of /api/auth/microsoft by itself, because the call is same-origin.
+
+// 200: the session, like a login. 409 ACCOUNT_LINK_REQUIRED: an account already uses
+// the email, and linkMicrosoft must follow with its password.
+export function exchangeMicrosoftResult(result: string): Promise<LoginResponse> {
+  const request: MicrosoftExchangeRequest = { result }
+  return apiRequest<LoginResponse>('/auth/microsoft/exchange', { method: 'POST', body: request })
+}
+
+// Connects Microsoft to the account that already uses the email, after its password
+// is checked once, and signs in.
+export function linkMicrosoft(result: string, password: string): Promise<LoginResponse> {
+  const request: MicrosoftLinkRequest = { result, password }
+  return apiRequest<LoginResponse>('/auth/microsoft/link', { method: 'POST', body: request })
 }
 
 // The signed-in user, read from the database (not from the token).

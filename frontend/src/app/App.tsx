@@ -6,9 +6,11 @@ import DocumentsPage from '../features/documents/DocumentsPage.tsx'
 import EditDocumentPage from '../features/documents/EditDocumentPage.tsx'
 import HomePage from '../pages/HomePage.tsx'
 import LoginPage from '../features/auth/LoginPage.tsx'
+import MicrosoftCallbackPage from '../features/auth/MicrosoftCallbackPage.tsx'
 import NewDocumentPage from '../features/documents/NewDocumentPage.tsx'
 import NotFoundPage from '../pages/NotFoundPage.tsx'
 import RegisterPage from '../features/auth/RegisterPage.tsx'
+import SetPasswordPage from '../features/auth/SetPasswordPage.tsx'
 
 // The map of the app: each address shows one page.
 // It works like the MapGet calls in the API, but in the browser.
@@ -18,10 +20,13 @@ function App() {
       <Route path="/" element={<HomePage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
+      {/* Public: the person is not signed in yet when Microsoft sends them back here. */}
+      <Route path="/sign-in/microsoft" element={<MicrosoftCallbackPage />} />
       {/* The routes inside RequireAuth need a signed-in user. */}
       <Route element={<RequireAuth />}>
         <Route path="/account" element={<AccountPage />} />
         <Route path="/account/password" element={<ChangePasswordPage />} />
+        <Route path="/account/password/set" element={<SetPasswordPage />} />
         <Route path="/documents" element={<DocumentsPage />} />
         <Route path="/documents/new" element={<NewDocumentPage />} />
         {/* ":id" is a part of the address that the page reads with useParams. */}

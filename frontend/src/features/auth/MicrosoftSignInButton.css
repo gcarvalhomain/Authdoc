@@ -1,0 +1,36 @@
+.microsoft-sign-in {
+  margin-top: var(--space-24);
+}
+
+/* A thin line on each side of "or", between the form and the Microsoft button. */
+.microsoft-sign-in-divider {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  margin-bottom: var(--space-24);
+  color: var(--color-text-secondary);
+  font-size: var(--size-small);
+}
+
+.microsoft-sign-in-divider::before,
+.microsoft-sign-in-divider::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--color-border);
+}
+
+/* The secondary look of .button (white, with a border), as wide as the form button,
+   with the logo before the text, as Microsoft asks for its sign-in buttons. */
+.button.microsoft-sign-in-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-12);
+  width: 100%;
+  /* The width includes the padding and the border, or the link would be wider than the card. */
+  box-sizing: border-box;
+}
+
+.microsoft-sign-in-logo {
+  flex-shrink: 0;
+}
