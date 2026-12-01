@@ -26,7 +26,7 @@ public static class EndpointsMicrosoftSignIn
                 }
 
                 httpContext.Response.Cookies.Append(BrowserCookieName, start.BrowserBinding, BrowserCookieOptions(httpContext, environment));
-                return Results.Redirect(start.AuthorizeUrl.ToString());
+                return Results.Redirect(start.AuthorizeUrl.AbsoluteUri); // ToString() would turn %20 back into raw spaces.
             })
             .RequireRateLimiting("login");
 

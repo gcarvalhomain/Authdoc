@@ -18,7 +18,8 @@ public sealed class FakeMicrosoftIdentityClient : IMicrosoftIdentityClient
     public Uri BuildAuthorizeUrl(string state, string nonce, string codeChallenge)
     {
         LastCodeChallenge = codeChallenge;
-        return new Uri($"https://login.example/authorize?state={Uri.EscapeDataString(state)}&nonce={Uri.EscapeDataString(nonce)}");
+        // With a scope that has spaces, like the real one.
+        return new Uri($"https://login.example/authorize?scope=openid%20profile%20email&state={Uri.EscapeDataString(state)}&nonce={Uri.EscapeDataString(nonce)}");
     }
 
     public Task<MicrosoftIdentity?> RedeemCodeAsync(string code, string codeVerifier, string expectedNonce)

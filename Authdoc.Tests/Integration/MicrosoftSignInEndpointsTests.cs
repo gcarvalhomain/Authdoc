@@ -5,6 +5,7 @@ using System.Text.Json;
 using Authdoc.Application.DTOs;
 using Authdoc.Identity;
 using Authdoc.Responses;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.WebUtilities;
 
@@ -70,6 +71,24 @@ public class MicrosoftSignInEndpointsTests : IClassFixture<AuthdocApiFactory>
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         Assert.Equal("login.example", response.Headers.Location!.Host);
         Assert.False(string.IsNullOrEmpty(QueryHelpers.ParseQuery(response.Headers.Location.Query)["state"]));
+    }
+
+    [Fact]
+    public async Task Start_Configured_SendsAnEncodedAddress()
+    {
+        // Act
+        // Read on the server side: HttpClient encodes the Location header again when it parses it.
+        var context = await _factory.Server.SendAsync(request =>
+        {
+            request.Request.Method = HttpMethods.Get;
+            request.Request.Scheme = "https";
+            request.Request.Path = "/api/auth/microsoft/start";
+        });
+
+        // Assert
+        var location = context.Response.Headers.Location.ToString();
+        Assert.DoesNotContain(" ", location);
+        Assert.Contains("scope=openid%20profile%20email", location);
     }
 
     [Fact]
