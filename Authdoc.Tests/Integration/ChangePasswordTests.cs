@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Authdoc.Responses;
 
 namespace Authdoc.Tests.Integration;
@@ -207,5 +208,58 @@ public class ChangePasswordTests : IClassFixture<AuthdocApiFactory>
 
         // Assert
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task SetPassword_UserWithPassword_Returns400PasswordAlreadySet()
+    {
+        // Arrange
+        var (client, _) = await CreateUserClientAsync("set-has-password@gmail.com");
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/auth/password/set", new
+        {
+            newPassword = "novaSenha456",
+            confirmationPassword = "novaSenha456"
+        });
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var error = await response.Content.ReadFromJsonAsync<ErrorResponse>();
+        Assert.Equal("PASSWORD_ALREADY_SET", error!.Code);
+    }
+
+    [Fact]
+    public async Task SetPassword_WithSevenCharacterPassword_Returns400PasswordTooShort()
+    {
+        // Arrange
+        var (client, _) = await CreateUserClientAsync("set-short@gmail.com");
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/auth/password/set", new
+        {
+            newPassword = "nova123",
+            confirmationPassword = "nova123"
+        });
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var error = await response.Content.ReadFromJsonAsync<ErrorResponse>();
+        Assert.Equal("PASSWORD_TOO_SHORT", error!.Code);
+    }
+
+    [Fact]
+    public async Task Me_PasswordUser_HasPasswordTrue()
+    {
+        // Arrange
+        var (client, _) = await CreateUserClientAsync("me-has-password@gmail.com");
+
+        // Act
+        var response = await client.GetAsync("/api/auth/me");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(body.GetProperty("hasPassword").GetBoolean());
     }
 }

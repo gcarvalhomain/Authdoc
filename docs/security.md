@@ -23,7 +23,20 @@ The `Admin` role manages accounts, but it gives no access to other users' docume
 
 - Hashed with PBKDF2 and a random salt (`IPasswordHasher<T>` from ASP.NET Core Identity). The hash format has a version, so the algorithm can change later.
 - A password longer than 128 characters is rejected before hashing, so nobody can make the server hash huge texts.
-- A sign-in with an unknown email still hashes the password, so the answer takes about the same time and does not tell whether the email exists.
+- A sign-in with an unknown email, or with an account that has no password (a Microsoft account), still hashes the password, so the answer takes about the same time and does not tell whether the account exists.
+
+### Sign in with Microsoft
+
+- **The flow runs on the server** (OpenID Connect authorization code flow with PKCE and a client secret). The browser only follows redirects. Microsoft's authorization code, ID token and the client secret never reach the browser and are never written to a log; the log gets only the kind of failure.
+- **The ID token is checked even though it comes server to server over HTTPS:** the signature with Microsoft's published keys (read from the OpenID metadata and cached), the audience (the client id), the issuer (`https://login.microsoftonline.com/{tid}/v2.0`, with the token's own tenant id, because the `common` authority serves every tenant), the lifetime and the nonce.
+- **`state`, `nonce` and PKCE.** Each attempt has three random values. `state` ties the callback to the attempt (against forged callbacks), the nonce ties the ID token to it (against replayed tokens), and the PKCE verifier means only this server can redeem the code. The attempt lives 10 minutes and works once: it is marked used before Microsoft is called, so a reload or a second tab gets `#error=failed` and creates nothing.
+- **Tied to the browser that started it (against login CSRF).** Without this, an attacker could start a sign-in with their own Microsoft account, stop at the callback link or the `#result=` link, and send it to a victim, who would then be signed in to the attacker's account and could upload documents into it. So `start` gives the browser a random cookie (`authdoc_microsoft_signin`: `HttpOnly`, `Secure`, `SameSite=Lax`, path `/api/auth/microsoft`, 10 minutes) and saves only its hash on the attempt. The callback, `exchange` and `link` work only with that cookie; another browser gets `#error=failed` or `400 MICROSOFT_RESULT_INVALID`, and the attempt stays untouched for its own browser. `Lax` still sends the cookie when Microsoft sends the person back, because that is a top-level GET.
+- **The person is the tenant id + object id** (`tid` + `oid`), never the email: the email can change, and in some work tenants an administrator can set any email.
+- **Only a verified email creates or finds an account ("nOAuth").** A personal account's email is Microsoft's own. A work or school email counts only when the ID token has the claim `xms_edov` = true, which says that the email domain belongs to that tenant. Otherwise anyone could create a tenant, type another person's email and take their account. An unverified email is refused with `#error=email_not_verified`; it never creates an account, because `Email` is unique and the account would take the email from its real owner.
+- **An existing account is linked only after its password is proven once.** The same email is not enough. The pending link lives 10 minutes and stops after 5 wrong passwords; the route also has the `login` rate limit.
+- **One-time result in the fragment.** The callback hands the browser a one-time code in `#result=`, which is never sent to a server or in a `Referer` header, and the web app removes it from the address at once. Only the SHA-256 hashes of `state` and of the result are in the database. `UsedAt` and `ResultUsedAt` are concurrency tokens, so two requests with the same attempt or result cannot both win.
+- **No open redirect.** The callback redirects only to `/sign-in/microsoft#...`; the redirect URI comes from the settings, never from the request.
+- **Off without settings.** Without the client id, the client secret and the redirect URI the feature is off, and the API starts normally.
 
 ### Authorization
 
@@ -36,7 +49,7 @@ The `Admin` role manages accounts, but it gives no access to other users' docume
 
 ### Other protections
 
-- **Rate limiting** on sign-up, sign-in, password change, refresh and logout (see [API reference](api.md#limits)). Behind the Azure proxy it counts each real client IP (see [Development](development.md#client-ip-behind-the-azure-proxy)).
+- **Rate limiting** on sign-up, sign-in, password change and set, the Microsoft start, exchange and link, refresh and logout (see [API reference](api.md#limits)). Behind the Azure proxy it counts each real client IP (see [Development](development.md#client-ip-behind-the-azure-proxy)).
 - **Secrets outside the repository:** User Secrets in development, environment variables elsewhere (see [Development](development.md#configuration)).
 - **No internal details in errors:** an unexpected exception is logged in one place and answers `500 INTERNAL_ERROR`.
 - **Frontend:** the access token lives only in memory, and the page loads no fonts, scripts or styles from other servers.
@@ -49,9 +62,12 @@ The `Admin` role manages accounts, but it gives no access to other users' docume
 | The reuse grace period is a small blind spot | If the real user sends a stolen token within 10 seconds after the attacker used it, the alarm does not fire | A shorter `Jwt:RefreshTokenReuseGraceSeconds` (0 turns the grace period off) |
 | The refresh token is in `localStorage` | An XSS bug could read it | An `httpOnly` cookie set by the API |
 | Rate limiting is in memory | It resets on restart and is not shared between instances | A shared store (for example Redis) when the API runs on more than one instance |
-| The email is not verified | Anyone can sign up with an email that is not theirs | A confirmation link before the first sign-in |
+| A password sign-up does not verify the email | Anyone can sign up with a password and an email that is not theirs (a Microsoft sign-in has a verified email) | A confirmation link before the first sign-in |
 | Sign-up tells whether an email is used | `409 EMAIL_ALREADY_IN_USE` lets anyone test emails | The same answer for every sign-up, and the result by email |
 | One database query per authenticated request | A small extra query (by primary key) on every request | A short cache if the load grows |
+| The Microsoft client secret expires (at most 2 years) | Sign in with Microsoft stops until a new secret is set; password sign-in keeps working | A reminder before the expiry date, or a federated credential instead of a secret |
+| A work account whose tenant does not prove the email domain cannot use Microsoft | `xms_edov` missing or false answers `#error=email_not_verified` | Email and password sign-up |
+| A Microsoft-only account depends on its Microsoft account | If the person loses it (for example a work account after leaving the company), they cannot sign in | Set a password on the account page as a second way in |
 | Tests use an in-memory database | The unique email index and the locks are not tested by a real database | Tests with a real SQL Server (for example Testcontainers) |
 
 ## Personal data

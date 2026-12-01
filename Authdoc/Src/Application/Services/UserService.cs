@@ -20,7 +20,9 @@ public class UserService
 
     public async Task<UserResponse?> GetByIdAsync(Guid id)
     {
-        var user = await _context.Users.FirstOrDefaultAsync(user => user.Id == id);
+        var user = await _context.Users
+            .Include(user => user.ExternalLogins)
+            .FirstOrDefaultAsync(user => user.Id == id);
         if (user is null)
         {
             return null;
@@ -42,6 +44,7 @@ public class UserService
         if (skip < totalCount)
         {
             users = await _context.Users
+                .Include(user => user.ExternalLogins)
                 .OrderBy(user => user.CreatedAt)
                 .ThenBy(user => user.Id)
                 .Skip((int)skip)
@@ -62,7 +65,9 @@ public class UserService
     // A second read could find nothing if another request deleted the user in the meantime.
     public async Task<(UpdateUserResult Result, UserResponse? User)> UpdateAsync(Guid id, UpdateUserRequest request)
     {
-        var user = await _context.Users.FirstOrDefaultAsync(user => user.Id == id);
+        var user = await _context.Users
+            .Include(user => user.ExternalLogins)
+            .FirstOrDefaultAsync(user => user.Id == id);
 
         if (user is null)
         {
@@ -94,7 +99,9 @@ public class UserService
     private async Task<(ChangeRoleResult Result, UserResponse? User)> ChangeRoleOnceAsync(Guid id, UserRole role)
     {
         await using var transaction = await BeginTransactionIfRelationalAsync(); // It keeps the admin count and the change together, so two admins cannot remove each other.
-        var user = await _context.Users.FirstOrDefaultAsync(user => user.Id == id);
+        var user = await _context.Users
+            .Include(user => user.ExternalLogins)
+            .FirstOrDefaultAsync(user => user.Id == id);
 
         if (user is null)
         {

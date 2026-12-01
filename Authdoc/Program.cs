@@ -5,6 +5,7 @@ using Authdoc.Application.Services;
 using Authdoc.Data;
 using Scalar.AspNetCore;
 using Authdoc.Endpoints;
+using Authdoc.Identity;
 using Authdoc.Models.Entities;
 using Authdoc.Responses;
 using Authdoc.Storage;
@@ -12,6 +13,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Protocols;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -20,6 +24,7 @@ builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadReq
 builder.Services.AddScoped<UserService>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<DocumentService>();
+builder.Services.AddScoped<MicrosoftSignInService>();
 builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
@@ -51,6 +56,17 @@ if (string.IsNullOrWhiteSpace(fileStorageConnection))
 
 var fileStorageContainer = builder.Configuration.GetValue("FileStorage:ContainerName", "documents")!;
 builder.Services.AddSingleton<IFileStorage>(new BlobFileStorage(fileStorageConnection, fileStorageContainer));
+
+// Sign in with Microsoft. Without its settings the API still starts and the feature is off.
+// Nothing here calls Microsoft at start-up: the signing keys are read on the first sign-in.
+builder.Services.Configure<MicrosoftSignInOptions>(builder.Configuration.GetSection(MicrosoftSignInOptions.SectionName));
+builder.Services.AddSingleton<IConfigurationManager<OpenIdConnectConfiguration>>(services =>
+    new ConfigurationManager<OpenIdConnectConfiguration>(
+        services.GetRequiredService<IOptions<MicrosoftSignInOptions>>().Value.MetadataAddress,
+        new OpenIdConnectConfigurationRetriever(),
+        new HttpDocumentRetriever()));
+builder.Services.AddSingleton<MicrosoftIdTokenValidator>();
+builder.Services.AddHttpClient<IMicrosoftIdentityClient, MicrosoftIdentityClient>();
 
 builder.Services.AddAuthentication(options =>
     {
@@ -166,6 +182,7 @@ app.UseAuthorization();
 app.UseRateLimiter();
 app.MapDocumentEndpoints();
 app.MapAuthEndpoints();
+app.MapMicrosoftSignInEndpoints();
 app.MapUserEndpoints();
 
 // A route that the API does not know, like /documents, belongs to React Router, so it gets index.html.
