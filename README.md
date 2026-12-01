@@ -23,11 +23,13 @@ It is a portfolio project, built to practice a complete and secure backend, a fr
 
 - Add, list (with pagination), read, edit and delete your own documents
 - Another user's document always answers `404`, so the API never reveals that it exists
+- An expiry summary (how many documents are valid, expiring soon or expired) and a status filter on the list
 
 **Web app**
 
 - Sign-in, sign-up, my account, change password, and the pages to list, add, edit and delete documents
 - The session survives a page reload and refreshes its token on its own
+- Expiry notices in the app: a "Needs attention" card on the Home page, and a line on the list that opens only the expired and expiring soon documents
 
 ## Stack
 
@@ -118,7 +120,7 @@ The first admin is `admin@system.com`, with the password from step 1. [Developme
 |---|---|---|
 | Auth | `POST /api/auth/register`, `login`, `refresh`, `logout`; `GET /api/auth/me`; `PUT /api/auth/password` | Public, except `me` and `password` |
 | Users | `GET`, `PUT`, `DELETE /api/users/{id}`, `GET /api/users`, `PATCH /api/users/{id}/role` | Admin |
-| Documents | `POST`, `GET /api/documents`, `GET`, `PUT`, `DELETE /api/documents/{id}` | Signed-in user, own documents only |
+| Documents | `POST`, `GET /api/documents`, `GET /api/documents/summary`, `GET`, `PUT`, `DELETE /api/documents/{id}` | Signed-in user, own documents only |
 
 Every error has the same shape, with a stable code for the client:
 
@@ -142,14 +144,14 @@ The details and the known limitations are in [Security](docs/security.md).
 - [x] Users, roles, sessions and rate limiting
 - [x] Documents with owner-only access
 - [x] Web app version 1 (account, password and documents)
-- [ ] Validity status of each document: `Valid`, `ExpiringSoon` (30 days or less) or `Expired`
-- [ ] File upload (PDF, JPG, PNG, up to 10 MB)
+- [x] Validity status of each document: `Valid`, `ExpiringSoon` (30 days or less) or `Expired`
+- [x] File upload (PDF, JPG, PNG, up to 10 MB)
 - [x] Refresh token reuse detection
 - [x] Rate limiting per client IP behind the Azure proxy
 - [x] Production deploy on Azure (API and web app, one address)
 - [ ] Email confirmation
 - [ ] Admin area in the web app
-- [ ] Expiry notifications
+- [x] Expiry notifications in the app
 
 ## How I use AI in this project
 

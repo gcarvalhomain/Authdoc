@@ -32,16 +32,19 @@ The routes are in `frontend/src/app/App.tsx`.
 | `/register` | Public | Create an account. After it, the sign-in page opens with the email filled in |
 | `/account` | Signed in | My account: name, email, role and sign-up date, and a "Change password" link |
 | `/account/password` | Signed in | Change password. After it, the sign-in page opens with "Your password was changed" |
-| `/documents` | Signed in | My documents: 10 per page, as cards with the validity status, and Edit and Delete in each card |
+| `/documents` | Signed in | My documents: 10 per page, as cards with the validity status, and Edit and Delete in each card. `?filter=attention` shows only the documents that need attention |
 | `/documents/new` | Signed in | Add a document |
 | `/documents/:id/edit` | Signed in | Edit a document |
 | any other | Public | Page not found |
 
 ### Home
 
-- A signed-in user sees "Welcome back, {name}" only when the page knows that the person was here before: the account was created before today, or this browser already showed the Home page to this user. Otherwise it is the first visit, and the page says "Welcome, {name}" and invites the user to add the first document.
+- A signed-in user sees "Welcome back, {name}" only when the page knows that the person was here before: the account was created before today, or this browser already showed the Home page to this user. Otherwise it is the first visit, and the page says "Welcome, {name}".
+- The text under the title invites the user to add the first document only when they have none. The page knows it from `GET /api/documents/summary` (`total`), so a first visit with documents (for example, in a new browser) does not ask for "your first document". While the summary loads, or when it fails, the first visit decides the text.
 - The mark is `authdoc.homeSeen.{userId}` in `localStorage` (`frontend/src/pages/welcome.ts`), one per user, so two people who share a browser do not mix. It holds no personal data. The text is decided when the page opens, so it does not change while the person reads it.
 - The API does not keep the last sign-in, so this is the best the frontend can tell. A `lastSignInAt` from the API would make it exact.
+- Under the welcome text, the "Needs attention" card (`frontend/src/features/documents/ExpirySummaryCard.tsx`) shows the state of the vault from `GET /api/documents/summary`: the counts with their badges, up to 5 expired or expiring soon documents (the earliest expiry date first, each a link to its edit page) and a link to the "Needs attention" view of the list. When every document is valid, it is one line: "All your documents are valid.". Without documents, or when the call fails, the card is not shown, and the Home page works as before.
+- The notice is calculated by the API on every visit, so there is nothing to dismiss: it goes away when the documents are updated or deleted. The day texts ("Expires in 9 days", "Expired 10 days ago", "Expires today") come from `daysLeft` of the API; the frontend never counts days. Save or Cancel on an edit page opened from the card goes to the "Needs attention" view.
 
 ### My documents
 
@@ -52,6 +55,8 @@ The routes are in `frontend/src/app/App.tsx`.
 - The page shows a spinner while it loads, a message with "Add your first document" when there are no documents, and the error with a "Try again" button when the call fails.
 - Dates without a time (`issuedAt`, `expiresAt`) are shown in UTC. Read as local time, `"2026-11-01"` would show as Oct 31 in Brazil (UTC-3).
 - Delete asks inside the card ("Delete this document?") first. After it, the list loads again with "Document deleted."; when the last document of a page is deleted, the page before opens.
+- When some documents need attention, a compact amber line above the cards says so ("1 expired and 2 expiring soon.") with a **Show them** link. The counts come from `GET /api/documents/summary` and load again after a delete. When that call fails, the line is not shown.
+- **Show them** opens the "Needs attention" view, `/documents?filter=attention`, which calls `GET /api/documents?status=Expired&status=ExpiringSoon`: the most urgent first, with the title "Needs attention" and a **Show all documents** link. The filter is in the address with the page (`?filter=attention&page=2`), so a reload, the Back button and the pagination keep it. Any other `filter` value shows all the documents. With nothing left to show, the view says "Nothing needs attention".
 
 ### Add and edit
 
