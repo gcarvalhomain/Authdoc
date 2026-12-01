@@ -14,6 +14,11 @@ export type UserResponse = {
   email: string
   name: string
   role: UserRole
+  // False for an account made with Sign in with Microsoft that never set a password:
+  // the account page offers "Set a password" instead of "Change password".
+  hasPassword: boolean
+  // True when the account can also sign in with Microsoft.
+  microsoftConnected: boolean
   createdAt: string
   updatedAt: string
 }
@@ -123,6 +128,23 @@ export type ChangePasswordRequest = {
   currentPassword: string
   newPassword: string
   confirmationPassword: string
+}
+
+// The first password of an account that has none (made with Sign in with Microsoft).
+export type SetPasswordRequest = {
+  newPassword: string
+  confirmationPassword: string
+}
+
+// result: the one-time code that the API put in the address of /sign-in/microsoft.
+export type MicrosoftExchangeRequest = {
+  result: string
+}
+
+// The same code, plus the password of the Authdoc account that already uses the email.
+export type MicrosoftLinkRequest = {
+  result: string
+  password: string
 }
 
 export type RefreshTokenRequest = {

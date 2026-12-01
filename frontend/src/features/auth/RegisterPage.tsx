@@ -13,6 +13,7 @@ import Button from '../../shared/ui/Button.tsx'
 import Card from '../../shared/ui/Card.tsx'
 import Input from '../../shared/ui/Input.tsx'
 import PageLayout from '../../shared/ui/PageLayout.tsx'
+import MicrosoftSignInButton from './MicrosoftSignInButton.tsx'
 import './AuthPage.css'
 
 type RegisterField = 'name' | 'email' | 'password' | 'confirmationPassword'
@@ -113,6 +114,8 @@ function RegisterPage() {
             {isSubmitting ? 'Creating account...' : 'Create account'}
           </Button>
         </form>
+
+        <MicrosoftSignInButton />
 
         <p className="auth-footer">
           Already have an account? <Link to="/login">Sign in</Link>

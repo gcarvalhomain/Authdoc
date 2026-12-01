@@ -17,6 +17,13 @@ const messages: Record<string, string> = {
   NETWORK_ERROR: 'Could not reach the server. Check your connection and try again.',
   UNKNOWN_ERROR: somethingWentWrong,
   DOCUMENT_NOT_FOUND: documentNotFound,
+  // Sign in with Microsoft and the password of an account made with it.
+  MICROSOFT_RESULT_INVALID:
+    'This Microsoft sign-in has expired or was already used. Please sign in with Microsoft again.',
+  MICROSOFT_ALREADY_LINKED:
+    'This Authdoc account is already connected to another Microsoft account.',
+  PASSWORD_ALREADY_SET: 'This account already has a password. Use Change password instead.',
+  PASSWORD_NOT_SET: 'This account has no password yet. Use Set a password instead.',
 }
 
 // Returns the text to show to the user for an error that a page caught.

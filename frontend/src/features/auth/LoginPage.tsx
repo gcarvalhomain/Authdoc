@@ -15,6 +15,7 @@ import Button from '../../shared/ui/Button.tsx'
 import Card from '../../shared/ui/Card.tsx'
 import Input from '../../shared/ui/Input.tsx'
 import PageLayout from '../../shared/ui/PageLayout.tsx'
+import MicrosoftSignInButton from './MicrosoftSignInButton.tsx'
 import type { PasswordChangedState } from './ChangePasswordPage.tsx'
 import './AuthPage.css'
 
@@ -137,6 +138,8 @@ function LoginPage() {
             {isSubmitting ? 'Signing in...' : 'Sign in'}
           </Button>
         </form>
+
+        <MicrosoftSignInButton />
 
         <p className="auth-footer">
           Don't have an account? <Link to="/register">Create one</Link>
