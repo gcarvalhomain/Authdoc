@@ -88,6 +88,13 @@ public class AuthService
             return null;
         }
 
+        if (user.PasswordHash is null)
+        {
+            // The account signs in with Microsoft only. Hash anyway, so the answer does not tell that it exists.
+            _passwordHasher.HashPassword(new User(), request.Password);
+            return null;
+        }
+
         var result = _passwordHasher.VerifyHashedPassword(user, user.PasswordHash, request.Password);
         if (result == PasswordVerificationResult.Failed)
         {
@@ -241,6 +248,11 @@ public class AuthService
             return ChangePasswordResult.UserNotFound;
         }
 
+        if (user.PasswordHash is null)
+        {
+            return ChangePasswordResult.PasswordNotSet;
+        }
+
         // Same reason as in LoginAsync: a too long password cannot be right, so it is not hashed.
         if (request.CurrentPassword.Length > User.PasswordMaxLength)
         {
@@ -270,6 +282,28 @@ public class AuthService
 
         await _context.SaveChangesAsync();
         return ChangePasswordResult.Success;
+    }
+
+    // Gives a password to an account that has none (a Microsoft account), as a second way to sign in.
+    public async Task<SetPasswordResult> SetPasswordAsync(Guid userId, SetPasswordRequest request)
+    {
+        var user = await _context.Users.FirstOrDefaultAsync(user => user.Id == userId);
+        if (user is null)
+        {
+            return SetPasswordResult.UserNotFound;
+        }
+
+        if (user.PasswordHash is not null)
+        {
+            return SetPasswordResult.PasswordAlreadySet;
+        }
+
+        // The security stamp stays: there was no password, so no session has to end.
+        user.PasswordHash = _passwordHasher.HashPassword(user, request.NewPassword);
+        user.UpdatedAt = DateTime.UtcNow;
+
+        await _context.SaveChangesAsync();
+        return SetPasswordResult.Success;
     }
 
     private async Task<LoginResponse> CreateSessionAsync(User user)
@@ -347,5 +381,13 @@ public enum ChangePasswordResult
 {
     Success,
     UserNotFound,
-    WrongCurrentPassword
+    WrongCurrentPassword,
+    PasswordNotSet
+}
+
+public enum SetPasswordResult
+{
+    Success,
+    UserNotFound,
+    PasswordAlreadySet
 }

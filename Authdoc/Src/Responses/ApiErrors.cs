@@ -17,6 +17,8 @@ public static class ApiErrors
     public static readonly ErrorResponse CurrentPasswordRequired = new() { Code = "CURRENT_PASSWORD_REQUIRED", Message = "Current password is required" };
     public static readonly ErrorResponse CurrentPasswordIncorrect = new() { Code = "CURRENT_PASSWORD_INCORRECT", Message = "Current password is incorrect" };
     public static readonly ErrorResponse NewPasswordSameAsCurrent = new() { Code = "NEW_PASSWORD_SAME_AS_CURRENT", Message = "New password must be different from the current password" };
+    public static readonly ErrorResponse PasswordAlreadySet = new() { Code = "PASSWORD_ALREADY_SET", Message = "This account already has a password. Use change password instead" };
+    public static readonly ErrorResponse PasswordNotSet = new() { Code = "PASSWORD_NOT_SET", Message = "This account has no password yet. Use set password instead" };
     public static readonly ErrorResponse RefreshTokenRequired = new() { Code = "REFRESH_TOKEN_REQUIRED", Message = "Refresh token is required" };
     public static readonly ErrorResponse PageInvalid = new() { Code = "PAGE_INVALID", Message = "Page must be 1 or greater" };
     public static readonly ErrorResponse PageSizeInvalid = new() { Code = "PAGE_SIZE_INVALID", Message = "Page size must be between 1 and 100" };

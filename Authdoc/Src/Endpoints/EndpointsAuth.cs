@@ -79,6 +79,42 @@ public static class EndpointsAuth
                     return Results.BadRequest(ApiErrors.CurrentPasswordIncorrect);
                 }
 
+                if (result == ChangePasswordResult.PasswordNotSet)
+                {
+                    return Results.BadRequest(ApiErrors.PasswordNotSet);
+                }
+
+                return Results.NoContent();
+            })
+            .RequireAuthorization()
+            .RequireRateLimiting("login");
+
+        // Only for an account with no password (a Microsoft account): it adds a second way to sign in.
+        app.MapPost("/api/auth/password/set", async (SetPasswordRequest request, ClaimsPrincipal currentUser, AuthService authService) =>
+            {
+                var validationError = ValidateSetPassword(request);
+                if (validationError is not null)
+                {
+                    return Results.BadRequest(validationError);
+                }
+
+                var currentUserId = currentUser.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+                if (!Guid.TryParse(currentUserId, out var userId))
+                {
+                    return Results.Json(ApiErrors.Unauthorized, statusCode: StatusCodes.Status401Unauthorized);
+                }
+
+                var result = await authService.SetPasswordAsync(userId, request);
+                if (result == SetPasswordResult.UserNotFound)
+                {
+                    return Results.NotFound(ApiErrors.UserNotFound);
+                }
+
+                if (result == SetPasswordResult.PasswordAlreadySet)
+                {
+                    return Results.BadRequest(ApiErrors.PasswordAlreadySet);
+                }
+
                 return Results.NoContent();
             })
             .RequireAuthorization()
@@ -212,6 +248,32 @@ public static class EndpointsAuth
         if (request.NewPassword == request.CurrentPassword)
         {
             return ApiErrors.NewPasswordSameAsCurrent;
+        }
+
+        return null;
+    }
+
+    // Same rules as the sign-up password.
+    private static ErrorResponse? ValidateSetPassword(SetPasswordRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(request.NewPassword))
+        {
+            return ApiErrors.PasswordRequired;
+        }
+
+        if (request.NewPassword.Length < User.PasswordMinLength)
+        {
+            return ApiErrors.PasswordTooShort;
+        }
+
+        if (request.NewPassword.Length > User.PasswordMaxLength)
+        {
+            return ApiErrors.PasswordTooLong;
+        }
+
+        if (request.NewPassword != request.ConfirmationPassword)
+        {
+            return ApiErrors.PasswordsDoNotMatch;
         }
 
         return null;

@@ -11,6 +11,7 @@ public sealed record UserResponse
     public required string Role { get; init; }
     public required DateTime CreatedAt { get; init; }
     public required DateTime UpdatedAt { get; init; }
+    public required bool HasPassword { get; init; }
 
     public static UserResponse From(User user)
     {
@@ -21,7 +22,8 @@ public sealed record UserResponse
             Name = user.Name,
             Role = user.Role.ToString(),
             CreatedAt = user.CreatedAt,
-            UpdatedAt = user.UpdatedAt
+            UpdatedAt = user.UpdatedAt,
+            HasPassword = user.PasswordHash is not null
         };
     }
 }

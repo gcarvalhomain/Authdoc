@@ -343,6 +343,101 @@ public class AuthServiceTests
         Assert.Equal(stampBefore, user.SecurityStamp);
     }
 
+    // A Microsoft-only account: it has no password.
+    private static async Task<User> AddUserWithoutPasswordAsync(ManagerDbContext context, string email)
+    {
+        var user = new User { Name = "User", Email = email, PasswordHash = null };
+        context.Users.Add(user);
+        await context.SaveChangesAsync();
+        return user;
+    }
+
+    [Fact]
+    public async Task LoginAsync_UserWithoutPassword_ReturnsNull()
+    {
+        // Arrange
+        using var context = CreateContext();
+        await AddUserWithoutPasswordAsync(context, "login-no-password@gmail.com");
+        var service = CreateServiceWithJwt(context);
+
+        // Act
+        var result = await service.LoginAsync(new LoginRequest
+        {
+            Email = "login-no-password@gmail.com",
+            Password = "senha123"
+        });
+
+        // Assert
+        Assert.Null(result);
+    }
+
+    [Fact]
+    public async Task ChangePasswordAsync_UserWithoutPassword_ReturnsPasswordNotSet()
+    {
+        // Arrange
+        using var context = CreateContext();
+        var user = await AddUserWithoutPasswordAsync(context, "change-no-password@gmail.com");
+        var service = CreateServiceWithJwt(context);
+
+        // Act
+        var result = await service.ChangePasswordAsync(user.Id, new ChangePasswordRequest
+        {
+            CurrentPassword = "senha123",
+            NewPassword = "novaSenha456",
+            ConfirmationPassword = "novaSenha456"
+        });
+
+        // Assert
+        Assert.Equal(ChangePasswordResult.PasswordNotSet, result);
+        Assert.Null(user.PasswordHash);
+    }
+
+    [Fact]
+    public async Task SetPasswordAsync_UserWithoutPassword_SavesHashAndReturnsSuccess()
+    {
+        // Arrange
+        using var context = CreateContext();
+        var user = await AddUserWithoutPasswordAsync(context, "set-no-password@gmail.com");
+        var service = CreateServiceWithJwt(context);
+
+        // Act
+        var result = await service.SetPasswordAsync(user.Id, new SetPasswordRequest
+        {
+            NewPassword = "novaSenha456",
+            ConfirmationPassword = "novaSenha456"
+        });
+
+        // Assert
+        Assert.Equal(SetPasswordResult.Success, result);
+        var login = await service.LoginAsync(new LoginRequest
+        {
+            Email = "set-no-password@gmail.com",
+            Password = "novaSenha456"
+        });
+        Assert.NotNull(login);
+    }
+
+    [Fact]
+    public async Task SetPasswordAsync_UserWithPassword_ReturnsPasswordAlreadySet()
+    {
+        // Arrange
+        using var context = CreateContext();
+        var user = await AddUserAsync(context, "set-has-password@gmail.com");
+        var hashBefore = user.PasswordHash;
+        var service = CreateServiceWithJwt(context);
+
+        // Act
+        var result = await service.SetPasswordAsync(user.Id, new SetPasswordRequest
+        {
+            NewPassword = "novaSenha456",
+            ConfirmationPassword = "novaSenha456"
+        });
+
+        // Assert
+        Assert.Equal(SetPasswordResult.PasswordAlreadySet, result);
+        Assert.Equal(hashBefore, user.PasswordHash);
+    }
+
     // LoginAsync creates a JWT, so these tests need the Jwt settings.
     private static AuthService CreateServiceWithJwt(ManagerDbContext context)
     {
