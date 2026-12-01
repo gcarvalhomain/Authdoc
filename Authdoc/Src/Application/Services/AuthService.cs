@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Authdoc.Application.DTOs;
 using Authdoc.Data;
 using Authdoc.Models.Entities;
+using Authdoc.Validators;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -108,7 +109,7 @@ public class AuthService
 
     public async Task<LoginResponse?> RefreshAsync(string refreshToken)
     {
-        var tokenHash = HashToken(refreshToken);
+        var tokenHash = TokenHash.Compute(refreshToken);
         var storedToken = await _context.RefreshTokens
             .Include(token => token.User)
             .ThenInclude(user => user.ExternalLogins)
@@ -158,7 +159,7 @@ public class AuthService
     // cannot be used anymore.
     public async Task LogoutAsync(string refreshToken)
     {
-        var tokenHash = HashToken(refreshToken);
+        var tokenHash = TokenHash.Compute(refreshToken);
         var storedToken = await _context.RefreshTokens
             .FirstOrDefaultAsync(token => token.TokenHash == tokenHash);
 
@@ -309,7 +310,8 @@ public class AuthService
         return SetPasswordResult.Success;
     }
 
-    private async Task<LoginResponse> CreateSessionAsync(User user)
+    // Public, so a Microsoft sign-in gets the same session as a password sign-in. Load user.ExternalLogins first.
+    public async Task<LoginResponse> CreateSessionAsync(User user)
     {
         var refreshToken = GenerateRefreshToken();
         var refreshExpirationInDays = _configuration.GetValue("Jwt:RefreshTokenExpirationInDays", 7);
@@ -318,7 +320,7 @@ public class AuthService
         var storedToken = new RefreshToken
         {
             UserId = user.Id,
-            TokenHash = HashToken(refreshToken),
+            TokenHash = TokenHash.Compute(refreshToken),
             CreatedAt = now,
             ExpiresAt = now.AddDays(refreshExpirationInDays)
         };
@@ -341,11 +343,6 @@ public class AuthService
     private static string GenerateRefreshToken()
     {
         return Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));
-    }
-
-    private static string HashToken(string token)
-    {
-        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
     }
 
     private (string Token, DateTime ExpiresAt) GenerateJwtToken(User user)
