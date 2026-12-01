@@ -130,6 +130,32 @@ export function statusBadge(status: DocumentStatus): StatusBadge {
   }
 }
 
+// The day text of a document that needs attention, from daysLeft of the API:
+// "Expires today", "Expires in 9 days", "Expired 10 days ago".
+export function daysLeftText(daysLeft: number): string {
+  if (daysLeft === 0) {
+    return 'Expires today'
+  }
+  if (daysLeft > 0) {
+    return `Expires in ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'}`
+  }
+  const daysAgo = -daysLeft
+  return `Expired ${daysAgo} ${daysAgo === 1 ? 'day' : 'days'} ago`
+}
+
+// The counts of the notice, like "1 expired and 2 expiring soon.".
+// A count of zero is left out. Empty when nothing needs attention.
+export function attentionCountsText(expired: number, expiringSoon: number): string {
+  const parts: string[] = []
+  if (expired > 0) {
+    parts.push(`${expired} expired`)
+  }
+  if (expiringSoon > 0) {
+    parts.push(`${expiringSoon} expiring soon`)
+  }
+  return parts.length === 0 ? '' : `${parts.join(' and ')}.`
+}
+
 // The country name and the type label of a document, from GET /api/document-types.
 // Without the list (still loading, or the call failed) the codes are shown instead.
 export function describeDocument(

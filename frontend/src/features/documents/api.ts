@@ -2,6 +2,8 @@ import { authRequest } from '../../api/session.ts'
 import type {
   DocumentRequest,
   DocumentResponse,
+  DocumentStatus,
+  DocumentSummaryResponse,
   DocumentTypesResponse,
   PagedResponse,
 } from '../../api/types.ts'
@@ -12,14 +14,29 @@ import type {
 // How many documents the list page shows at a time.
 export const documentsPageSize = 10
 
+// The statuses of the "Needs attention" view of the list.
+export const attentionStatuses: DocumentStatus[] = ['Expired', 'ExpiringSoon']
+
 // One page of the documents of the signed-in user, the oldest first.
+// With statuses, only the documents with one of them, the earliest expiry date first.
 export function listDocuments(
   page: number,
   pageSize: number,
+  statuses: DocumentStatus[] = [],
 ): Promise<PagedResponse<DocumentResponse>> {
   // URLSearchParams builds "page=2&pageSize=10" and escapes the values.
   const query = new URLSearchParams({ page: String(page), pageSize: String(pageSize) })
+  // The API reads a repeated value as a list: "status=Expired&status=ExpiringSoon".
+  for (const status of statuses) {
+    query.append('status', status)
+  }
   return authRequest<PagedResponse<DocumentResponse>>(`/documents?${query}`)
+}
+
+// How many documents are in each status, and the ones that need attention first.
+// The route is a literal segment, so the API does not read "summary" as an id.
+export function getDocumentSummary(): Promise<DocumentSummaryResponse> {
+  return authRequest<DocumentSummaryResponse>('/documents/summary')
 }
 
 // One document. The API answers 404 DOCUMENT_NOT_FOUND for a document

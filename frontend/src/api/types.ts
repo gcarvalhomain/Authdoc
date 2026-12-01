@@ -63,6 +63,32 @@ export type DocumentFile = {
 // - Expired: the expiry date is before today.
 export type DocumentStatus = 'Valid' | 'ExpiringSoon' | 'Expired'
 
+// The answer of GET /api/documents/summary: how many of the user's documents
+// are in each status, and the ones that need attention first.
+export type DocumentSummaryResponse = {
+  // valid + expiringSoon + expired = total.
+  total: number
+  valid: number
+  expiringSoon: number
+  expired: number
+  // At most 5 expired or expiring soon documents, the earliest expiry date first.
+  needsAttention: DocumentAttentionResponse[]
+}
+
+// A short view of a document for the notice: no number, no description and no file.
+export type DocumentAttentionResponse = {
+  id: string
+  country: string
+  type: string
+  name: string
+  // Always present: only documents with an expiry date need attention.
+  expiresAt: string
+  status: DocumentStatus
+  // expiresAt minus today, in days: 0 expires today, a negative number is the
+  // days since it expired. The API counts it, so the frontend never does.
+  daysLeft: number
+}
+
 // One page of a list. T is the type of each item,
 // for example PagedResponse<DocumentResponse>.
 export type PagedResponse<T> = {
