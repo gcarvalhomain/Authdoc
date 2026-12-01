@@ -19,6 +19,7 @@ public static class ApiErrors
     public static readonly ErrorResponse NewPasswordSameAsCurrent = new() { Code = "NEW_PASSWORD_SAME_AS_CURRENT", Message = "New password must be different from the current password" };
     public static readonly ErrorResponse PasswordAlreadySet = new() { Code = "PASSWORD_ALREADY_SET", Message = "This account already has a password. Use change password instead" };
     public static readonly ErrorResponse PasswordNotSet = new() { Code = "PASSWORD_NOT_SET", Message = "This account has no password yet. Use set password instead" };
+    public static readonly ErrorResponse MicrosoftResultInvalid = new() { Code = "MICROSOFT_RESULT_INVALID", Message = "This Microsoft sign-in is unknown, already used or expired. Sign in with Microsoft again" };
     public static readonly ErrorResponse RefreshTokenRequired = new() { Code = "REFRESH_TOKEN_REQUIRED", Message = "Refresh token is required" };
     public static readonly ErrorResponse PageInvalid = new() { Code = "PAGE_INVALID", Message = "Page must be 1 or greater" };
     public static readonly ErrorResponse PageSizeInvalid = new() { Code = "PAGE_SIZE_INVALID", Message = "Page size must be between 1 and 100" };
@@ -55,6 +56,8 @@ public static class ApiErrors
     // Conflict (409)
     public static readonly ErrorResponse EmailAlreadyInUse = new() { Code = "EMAIL_ALREADY_IN_USE", Message = "Email is already in use" };
     public static readonly ErrorResponse LastAdmin = new() { Code = "LAST_ADMIN", Message = "Cannot remove the last admin" };
+    public static readonly ErrorResponse AccountLinkRequired = new() { Code = "ACCOUNT_LINK_REQUIRED", Message = "An account already uses this email. Enter its password once to connect Microsoft" };
+    public static readonly ErrorResponse MicrosoftAlreadyLinked = new() { Code = "MICROSOFT_ALREADY_LINKED", Message = "This account is already connected to another Microsoft account" };
 
     // Too many requests (429)
     public static readonly ErrorResponse TooManyRequests = new() { Code = "TOO_MANY_REQUESTS", Message = "Too many requests" };

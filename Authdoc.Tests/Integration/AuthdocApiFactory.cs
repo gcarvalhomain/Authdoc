@@ -1,4 +1,5 @@
 using Authdoc.Data;
+using Authdoc.Identity;
 using Authdoc.Storage;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -23,6 +24,9 @@ public class AuthdocApiFactory : WebApplicationFactory<Program>
     // The file storage of this test server, in memory. Tests read it to check saved files.
     public InMemoryFileStorage FileStorage { get; } = new();
 
+    // The "Microsoft" of this test server. A test sets NextIdentity to choose who signs in.
+    public FakeMicrosoftIdentityClient MicrosoftClient { get; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
@@ -33,6 +37,10 @@ public class AuthdocApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("RateLimiting:LoginPermitLimit", LoginPermitLimit.ToString());
         builder.UseSetting("RateLimiting:RefreshPermitLimit", RefreshPermitLimit.ToString());
         builder.UseSetting("RateLimiting:RegisterPermitLimit", RegisterPermitLimit.ToString());
+        // Test values: they turn Sign in with Microsoft on; the client itself is the fake below.
+        builder.UseSetting("Authentication:Microsoft:ClientId", "test-client-id");
+        builder.UseSetting("Authentication:Microsoft:ClientSecret", "test-client-secret");
+        builder.UseSetting("Authentication:Microsoft:RedirectUri", "http://localhost/api/auth/microsoft/callback");
 
         builder.ConfigureServices(services =>
         {
@@ -52,6 +60,9 @@ public class AuthdocApiFactory : WebApplicationFactory<Program>
 
             services.RemoveAll<IFileStorage>();
             services.AddSingleton<IFileStorage>(FileStorage);
+
+            services.RemoveAll<IMicrosoftIdentityClient>();
+            services.AddSingleton<IMicrosoftIdentityClient>(MicrosoftClient);
         });
     }
 }

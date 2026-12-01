@@ -182,6 +182,7 @@ app.UseAuthorization();
 app.UseRateLimiter();
 app.MapDocumentEndpoints();
 app.MapAuthEndpoints();
+app.MapMicrosoftSignInEndpoints();
 app.MapUserEndpoints();
 
 // A route that the API does not know, like /documents, belongs to React Router, so it gets index.html.
