@@ -1,6 +1,6 @@
 # Contract: document expiry notifications in the app
 
-Status: **approved** (2026-11-30). B4 implemented.
+Status: **approved** (2026-11-30). B4 and F5 implemented.
 
 This contract is the agreement between the backend part and the frontend part of the expiry notifications. When the code is merged, `docs/api.md` and `docs/frontend.md` describe the real behavior; this file stays as the record of the decisions.
 
