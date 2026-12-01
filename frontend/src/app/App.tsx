@@ -10,6 +10,7 @@ import MicrosoftCallbackPage from '../features/auth/MicrosoftCallbackPage.tsx'
 import NewDocumentPage from '../features/documents/NewDocumentPage.tsx'
 import NotFoundPage from '../pages/NotFoundPage.tsx'
 import RegisterPage from '../features/auth/RegisterPage.tsx'
+import SetPasswordPage from '../features/auth/SetPasswordPage.tsx'
 
 // The map of the app: each address shows one page.
 // It works like the MapGet calls in the API, but in the browser.
@@ -25,6 +26,7 @@ function App() {
       <Route element={<RequireAuth />}>
         <Route path="/account" element={<AccountPage />} />
         <Route path="/account/password" element={<ChangePasswordPage />} />
+        <Route path="/account/password/set" element={<SetPasswordPage />} />
         <Route path="/documents" element={<DocumentsPage />} />
         <Route path="/documents/new" element={<NewDocumentPage />} />
         {/* ":id" is a part of the address that the page reads with useParams. */}

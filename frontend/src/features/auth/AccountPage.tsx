@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { getMe } from './api.ts'
 import { getErrorMessage } from '../../shared/errors/errorMessages.ts'
 import type { UserResponse } from '../../api/types.ts'
 import Alert from '../../shared/ui/Alert.tsx'
 import PageLayout from '../../shared/ui/PageLayout.tsx'
 import Spinner from '../../shared/ui/Spinner.tsx'
+import type { PasswordSetState } from './SetPasswordPage.tsx'
 import '../../shared/ui/Button.css'
 import './AccountPage.css'
 
@@ -13,7 +14,18 @@ function formatDate(isoDate: string): string {
   return new Date(isoDate).toLocaleDateString('en-US', { dateStyle: 'long' })
 }
 
+// True only for the exact value that the set password page sends.
+function readPasswordSet(state: unknown): boolean {
+  return (
+    typeof state === 'object' &&
+    state !== null &&
+    (state as Partial<PasswordSetState>).passwordSet === true
+  )
+}
+
 function AccountPage() {
+  const location = useLocation()
+  const passwordSet = readPasswordSet(location.state)
   const [user, setUser] = useState<UserResponse | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -45,6 +57,11 @@ function AccountPage() {
       <h1>My account</h1>
 
       {error && <Alert variant="error">{error}</Alert>}
+      {!error && passwordSet && (
+        <Alert variant="success">
+          Your password was set. You can now sign in with your email and password too.
+        </Alert>
+      )}
       {!error && !user && <Spinner />}
 
       {user && (
@@ -57,15 +74,29 @@ function AccountPage() {
           <dd>{user.role}</dd>
           <dt>Member since</dt>
           <dd>{formatDate(user.createdAt)}</dd>
+          {user.microsoftConnected && (
+            <>
+              <dt>Microsoft</dt>
+              <dd>Connected</dd>
+            </>
+          )}
         </dl>
       )}
 
       {user && (
         <p className="account-actions">
-          {/* A link with the button classes: it opens a page, so it is a link. */}
-          <Link className="button button-secondary" to="/account/password">
-            Change password
-          </Link>
+          {/* A link with the button classes: it opens a page, so it is a link.
+              An account made with Microsoft has no password yet, so it sets one
+              (a way in if the Microsoft account is lost) instead of changing it. */}
+          {user.hasPassword ? (
+            <Link className="button button-secondary" to="/account/password">
+              Change password
+            </Link>
+          ) : (
+            <Link className="button button-secondary" to="/account/password/set">
+              Set a password
+            </Link>
+          )}
         </p>
       )}
     </PageLayout>
