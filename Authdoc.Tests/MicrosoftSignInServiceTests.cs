@@ -630,6 +630,25 @@ public class MicrosoftSignInServiceTests
     }
 
     [Fact]
+    public async Task ExchangeAsync_AccountAlreadyHasMicrosoft_ReturnsAlreadyLinkedWithoutAskingForThePassword()
+    {
+        // Arrange
+        // The account was made by a personal Microsoft account; now a work account with the same email signs in.
+        var first = await SignInAtMicrosoftAsync(PersonalIdentity("two-microsoft@contoso.com", objectId: "personal-object"));
+        await _service.ExchangeAsync(ResultOf(first), _browser);
+        var workAccount = new MicrosoftIdentity(WorkTenantId, "work-object", "two-microsoft@contoso.com", EmailVerified: true, "Maria");
+        var result = ResultOf(await SignInAtMicrosoftAsync(workAccount));
+
+        // Act
+        var exchange = await _service.ExchangeAsync(result, _browser);
+
+        // Assert
+        Assert.Equal(MicrosoftExchangeStatus.AlreadyLinked, exchange.Status);
+        Assert.Null(exchange.Session);
+        Assert.Single(_context.ExternalLogins);
+    }
+
+    [Fact]
     public async Task LinkAsync_AccountAlreadyHasMicrosoft_ReturnsAlreadyLinked()
     {
         // Arrange

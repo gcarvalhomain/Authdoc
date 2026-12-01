@@ -173,6 +173,15 @@ public class MicrosoftSignInService
 
         if (attempt.Outcome == MicrosoftSignInOutcome.LinkRequired)
         {
+            // An account with another Microsoft identity cannot be linked: say so now, instead of
+            // asking for a password (that account may not even have one). LinkAsync checks it again.
+            var accountHasMicrosoft = await _context.ExternalLogins.AnyAsync(login =>
+                login.UserId == attempt.UserId && login.Provider == ExternalLogin.MicrosoftProvider);
+            if (accountHasMicrosoft)
+            {
+                return new MicrosoftExchangeResult(MicrosoftExchangeStatus.AlreadyLinked, null, null);
+            }
+
             // The result stays alive for the password step.
             return new MicrosoftExchangeResult(MicrosoftExchangeStatus.LinkRequired, null, attempt.PendingEmail);
         }
@@ -439,7 +448,8 @@ public enum MicrosoftExchangeStatus
 {
     SignedIn,
     LinkRequired,
-    Invalid
+    Invalid,
+    AlreadyLinked
 }
 
 public sealed record MicrosoftLinkResult(MicrosoftLinkStatus Status, LoginResponse? Session);

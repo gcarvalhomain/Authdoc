@@ -55,6 +55,7 @@ public static class EndpointsMicrosoftSignIn
                 {
                     MicrosoftExchangeStatus.SignedIn => Results.Ok(exchange.Session),
                     MicrosoftExchangeStatus.LinkRequired => Results.Conflict(AccountLinkRequiredResponse.From(exchange.Email!)),
+                    MicrosoftExchangeStatus.AlreadyLinked => Results.Conflict(ApiErrors.MicrosoftAlreadyLinked),
                     _ => Results.BadRequest(ApiErrors.MicrosoftResultInvalid)
                 };
             })

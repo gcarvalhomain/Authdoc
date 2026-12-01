@@ -192,6 +192,23 @@ public class MicrosoftSignInEndpointsTests : IClassFixture<AuthdocApiFactory>
     }
 
     [Fact]
+    public async Task Exchange_AccountAlreadyHasMicrosoft_Returns409MicrosoftAlreadyLinked()
+    {
+        // Arrange
+        var first = ResultOf(await SignInAtMicrosoftAsync(PersonalIdentity("endpoint-two-microsoft@contoso.com", "endpoint-personal")));
+        await _client.PostAsJsonAsync("/api/auth/microsoft/exchange", new { result = first });
+        var result = ResultOf(await SignInAtMicrosoftAsync(PersonalIdentity("endpoint-two-microsoft@contoso.com", "endpoint-other")));
+
+        // Act
+        var response = await _client.PostAsJsonAsync("/api/auth/microsoft/exchange", new { result });
+
+        // Assert
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        var error = await response.Content.ReadFromJsonAsync<ErrorResponse>();
+        Assert.Equal("MICROSOFT_ALREADY_LINKED", error!.Code);
+    }
+
+    [Fact]
     public async Task Exchange_UnknownResult_Returns400MicrosoftResultInvalid()
     {
         // Act
