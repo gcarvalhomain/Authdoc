@@ -438,6 +438,54 @@ public class AuthServiceTests
         Assert.Equal(hashBefore, user.PasswordHash);
     }
 
+    [Fact]
+    public async Task LoginAsync_UserWithMicrosoftLogin_ReturnsMicrosoftConnectedTrue()
+    {
+        // Arrange
+        var databaseName = Guid.NewGuid().ToString();
+        using (var setup = CreateContext(databaseName))
+        {
+            var user = await AddUserAsync(setup, "login-microsoft@gmail.com");
+            setup.ExternalLogins.Add(new ExternalLogin { UserId = user.Id, Provider = ExternalLogin.MicrosoftProvider, ProviderKey = "tid:oid-login" });
+            await setup.SaveChangesAsync();
+        }
+
+        // A new context, like a new request: the link must be read from the database.
+        using var context = CreateContext(databaseName);
+        var service = CreateServiceWithJwt(context);
+
+        // Act
+        var result = await service.LoginAsync(new LoginRequest { Email = "login-microsoft@gmail.com", Password = "senha123" });
+
+        // Assert
+        Assert.True(result!.User.MicrosoftConnected);
+    }
+
+    [Fact]
+    public async Task RefreshAsync_UserWithMicrosoftLogin_ReturnsMicrosoftConnectedTrue()
+    {
+        // Arrange
+        var databaseName = Guid.NewGuid().ToString();
+        string refreshToken;
+        using (var setup = CreateContext(databaseName))
+        {
+            var user = await AddUserAsync(setup, "refresh-microsoft@gmail.com");
+            setup.ExternalLogins.Add(new ExternalLogin { UserId = user.Id, Provider = ExternalLogin.MicrosoftProvider, ProviderKey = "tid:oid-refresh" });
+            await setup.SaveChangesAsync();
+            var login = await CreateServiceWithJwt(setup).LoginAsync(new LoginRequest { Email = "refresh-microsoft@gmail.com", Password = "senha123" });
+            refreshToken = login!.RefreshToken;
+        }
+
+        using var context = CreateContext(databaseName);
+        var service = CreateServiceWithJwt(context);
+
+        // Act
+        var result = await service.RefreshAsync(refreshToken);
+
+        // Assert
+        Assert.True(result!.User.MicrosoftConnected);
+    }
+
     // LoginAsync creates a JWT, so these tests need the Jwt settings.
     private static AuthService CreateServiceWithJwt(ManagerDbContext context)
     {

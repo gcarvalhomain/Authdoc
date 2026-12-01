@@ -80,7 +80,9 @@ public class AuthService
             return null;
         }
 
-        var user = await _context.Users.FirstOrDefaultAsync(user => user.Email == request.Email);
+        var user = await _context.Users
+            .Include(user => user.ExternalLogins)
+            .FirstOrDefaultAsync(user => user.Email == request.Email);
         if (user is null)
         {
             // Hash anyway, so a login takes about the same time when the email does not exist.
@@ -109,6 +111,7 @@ public class AuthService
         var tokenHash = HashToken(refreshToken);
         var storedToken = await _context.RefreshTokens
             .Include(token => token.User)
+            .ThenInclude(user => user.ExternalLogins)
             .FirstOrDefaultAsync(token => token.TokenHash == tokenHash);
 
         if (storedToken is null)

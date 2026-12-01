@@ -8,13 +8,94 @@ namespace Authdoc.Tests;
 
 public class UserServiceTests
 {
-    private static ManagerDbContext CreateContext()
+    // Two contexts with the same database name act like two requests.
+    private static ManagerDbContext CreateContext(string? databaseName = null)
     {
         var options = new DbContextOptionsBuilder<ManagerDbContext>()
-            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .UseInMemoryDatabase(databaseName ?? Guid.NewGuid().ToString())
             .Options;
 
         return new ManagerDbContext(options);
+    }
+
+    // Saves a user (with a Microsoft link when asked) in its own context, so the
+    // context of the test does not already hold the link in memory.
+    private static async Task<Guid> SeedUserAsync(string databaseName, string email, bool withMicrosoftLogin)
+    {
+        using var setup = CreateContext(databaseName);
+        var user = new User { Name = "User", Email = email };
+        setup.Users.Add(user);
+        if (withMicrosoftLogin)
+        {
+            setup.ExternalLogins.Add(new ExternalLogin { UserId = user.Id, Provider = ExternalLogin.MicrosoftProvider, ProviderKey = $"tid:{email}" });
+        }
+
+        await setup.SaveChangesAsync();
+        return user.Id;
+    }
+
+    [Fact]
+    public async Task GetByIdAsync_UserWithMicrosoftLogin_ReturnsMicrosoftConnectedTrue()
+    {
+        // Arrange
+        var databaseName = Guid.NewGuid().ToString();
+        var userId = await SeedUserAsync(databaseName, "get-microsoft@gmail.com", withMicrosoftLogin: true);
+        using var context = CreateContext(databaseName);
+        var service = new UserService(context);
+
+        // Act
+        var result = await service.GetByIdAsync(userId);
+
+        // Assert
+        Assert.True(result!.MicrosoftConnected);
+    }
+
+    [Fact]
+    public async Task GetByIdAsync_UserWithoutMicrosoftLogin_ReturnsMicrosoftConnectedFalse()
+    {
+        // Arrange
+        var databaseName = Guid.NewGuid().ToString();
+        var userId = await SeedUserAsync(databaseName, "get-no-microsoft@gmail.com", withMicrosoftLogin: false);
+        using var context = CreateContext(databaseName);
+        var service = new UserService(context);
+
+        // Act
+        var result = await service.GetByIdAsync(userId);
+
+        // Assert
+        Assert.False(result!.MicrosoftConnected);
+    }
+
+    [Fact]
+    public async Task ListAsync_UserWithMicrosoftLogin_ReturnsMicrosoftConnectedTrue()
+    {
+        // Arrange
+        var databaseName = Guid.NewGuid().ToString();
+        await SeedUserAsync(databaseName, "list-microsoft@gmail.com", withMicrosoftLogin: true);
+        using var context = CreateContext(databaseName);
+        var service = new UserService(context);
+
+        // Act
+        var result = await service.ListAsync(page: 1, pageSize: 10);
+
+        // Assert
+        Assert.True(Assert.Single(result.Items).MicrosoftConnected);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_UserWithMicrosoftLogin_ReturnsMicrosoftConnectedTrue()
+    {
+        // Arrange
+        var databaseName = Guid.NewGuid().ToString();
+        var userId = await SeedUserAsync(databaseName, "update-microsoft@gmail.com", withMicrosoftLogin: true);
+        using var context = CreateContext(databaseName);
+        var service = new UserService(context);
+
+        // Act
+        var (_, user) = await service.UpdateAsync(userId, new UpdateUserRequest { Name = "New name", Email = "update-microsoft@gmail.com" });
+
+        // Assert
+        Assert.True(user!.MicrosoftConnected);
     }
 
     [Fact]

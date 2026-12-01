@@ -16,6 +16,7 @@ public class User
     public DateTime UpdatedAt { get; set; }
     public UserRole Role { get; set; } = UserRole.User;
     public Guid SecurityStamp { get; set; } = Guid.NewGuid(); // It changes on a password change, so the access tokens made before it stop working.
+    public ICollection<ExternalLogin> ExternalLogins { get; set; } = new List<ExternalLogin>(); // Load it with Include before UserResponse.From, or MicrosoftConnected reads false.
 
 
 }
