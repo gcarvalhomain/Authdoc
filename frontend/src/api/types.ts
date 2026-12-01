@@ -110,6 +110,12 @@ export type ErrorResponse = {
   message: string
 }
 
+// The 409 ACCOUNT_LINK_REQUIRED of Sign in with Microsoft: the usual error body plus
+// the email of the account that already exists, so the page can say which one it is.
+export type AccountLinkRequiredResponse = ErrorResponse & {
+  email: string
+}
+
 // ---------- Requests (what the frontend sends) ----------
 
 export type LoginRequest = {

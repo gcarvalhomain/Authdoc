@@ -1,16 +1,20 @@
-import type { ErrorResponse } from './types.ts'
+import type { AccountLinkRequiredResponse } from './types.ts'
 
 // The error that apiRequest throws when a call fails.
 // A page catches it and reads `code` to decide what to show.
 export class ApiError extends Error {
   status: number
   code: string
+  // Only in a 409 ACCOUNT_LINK_REQUIRED of Sign in with Microsoft: the email of the
+  // Authdoc account that must confirm its password once.
+  email: string | null
 
-  constructor(status: number, code: string, message: string) {
+  constructor(status: number, code: string, message: string, email: string | null = null) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.code = code
+    this.email = email
   }
 }
 
@@ -103,9 +107,10 @@ async function readJson(response: Response): Promise<unknown> {
 // Turns an error answer into an ApiError.
 async function readError(response: Response): Promise<ApiError> {
   try {
-    const error = (await readJson(response)) as Partial<ErrorResponse>
+    const error = (await readJson(response)) as Partial<AccountLinkRequiredResponse>
     if (typeof error.code === 'string' && typeof error.message === 'string') {
-      return new ApiError(response.status, error.code, error.message)
+      const email = typeof error.email === 'string' ? error.email : null
+      return new ApiError(response.status, error.code, error.message, email)
     }
   } catch (error) {
     if (error instanceof ApiError) {

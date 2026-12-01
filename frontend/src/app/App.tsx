@@ -6,6 +6,7 @@ import DocumentsPage from '../features/documents/DocumentsPage.tsx'
 import EditDocumentPage from '../features/documents/EditDocumentPage.tsx'
 import HomePage from '../pages/HomePage.tsx'
 import LoginPage from '../features/auth/LoginPage.tsx'
+import MicrosoftCallbackPage from '../features/auth/MicrosoftCallbackPage.tsx'
 import NewDocumentPage from '../features/documents/NewDocumentPage.tsx'
 import NotFoundPage from '../pages/NotFoundPage.tsx'
 import RegisterPage from '../features/auth/RegisterPage.tsx'
@@ -18,6 +19,8 @@ function App() {
       <Route path="/" element={<HomePage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
+      {/* Public: the person is not signed in yet when Microsoft sends them back here. */}
+      <Route path="/sign-in/microsoft" element={<MicrosoftCallbackPage />} />
       {/* The routes inside RequireAuth need a signed-in user. */}
       <Route element={<RequireAuth />}>
         <Route path="/account" element={<AccountPage />} />
