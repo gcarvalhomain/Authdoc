@@ -157,6 +157,28 @@
   margin: 0;
 }
 
+/* What the "Needs attention" view shows, and the way back to all the documents. */
+.documents-view-text {
+  margin: 0 0 var(--space-16);
+  color: var(--color-text-secondary);
+}
+
+/* "1 expired and 2 expiring soon. Show them": a compact amber line above the cards. */
+.documents-attention {
+  margin: 0 0 var(--space-16);
+  padding: var(--space-8) var(--space-16);
+  border: 1px solid var(--color-warning);
+  border-radius: var(--radius-control);
+  background: var(--color-warning-subtle);
+  color: var(--color-warning-text);
+}
+
+.documents-attention a {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+}
+
 /* A button that looks like a link, in red: deleting cannot be undone. */
 .documents-delete {
   padding: 0;

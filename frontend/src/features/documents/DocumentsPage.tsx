@@ -1,9 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
 import { ApiError } from '../../api/client.ts'
-import { deleteDocument, documentsPageSize, getDocumentTypes, listDocuments } from './api.ts'
+import {
+  attentionStatuses,
+  deleteDocument,
+  documentsPageSize,
+  getDocumentSummary,
+  getDocumentTypes,
+  listDocuments,
+} from './api.ts'
 import { getErrorMessage } from '../../shared/errors/errorMessages.ts'
-import type { CountryOption, DocumentResponse, PagedResponse } from '../../api/types.ts'
+import type {
+  CountryOption,
+  DocumentResponse,
+  DocumentSummaryResponse,
+  PagedResponse,
+} from '../../api/types.ts'
 import Alert from '../../shared/ui/Alert.tsx'
 import Badge from '../../shared/ui/Badge.tsx'
 import Button from '../../shared/ui/Button.tsx'
@@ -13,6 +25,9 @@ import PageLayout from '../../shared/ui/PageLayout.tsx'
 import Spinner from '../../shared/ui/Spinner.tsx'
 import '../../shared/ui/Button.css'
 import {
+  attentionCountsText,
+  attentionFilter,
+  attentionListPath,
   describeDocument,
   formatFileSize,
   readMessage,
@@ -36,16 +51,27 @@ function formatDateOnly(value: string): string {
   return new Date(value).toLocaleDateString('en-US', { dateStyle: 'medium', timeZone: 'UTC' })
 }
 
-// The answer of one request: the page and the attempt it belongs to.
-type ListResult =
-  | { page: number; attempt: number; status: 'loaded'; data: PagedResponse<DocumentResponse> }
-  | { page: number; attempt: number; status: 'error'; message: string }
+// What one request asked for: the page, the view and the attempt.
+type ListRequest = { page: number; isAttention: boolean; attempt: number }
+
+// The answer of one request, with the request it belongs to.
+type ListResult = ListRequest &
+  (
+    | { status: 'loaded'; data: PagedResponse<DocumentResponse> }
+    | { status: 'error'; message: string }
+  )
+
+// The summary of one attempt, for the attention line above the cards.
+type SummaryResult = { attempt: number; data: DocumentSummaryResponse }
 
 function DocumentsPage() {
   // useSearchParams works like useState, but the value lives in the address.
-  // So a reload, the Back button and a shared link all keep the same page.
+  // So a reload, the Back button and a shared link all keep the same page and view.
   const [searchParams, setSearchParams] = useSearchParams()
   const page = readPage(searchParams.get('page'))
+  // ?filter=attention: only the expired and expiring soon documents.
+  // Any other value shows all of them, like a wrong ?page shows page 1.
+  const isAttention = searchParams.get('filter') === attentionFilter
 
   // The form sends a message here after a save, like "Document added.".
   // A click on Previous or Next opens a new address without it, so it goes away.
@@ -59,27 +85,53 @@ function DocumentsPage() {
   const [attempt, setAttempt] = useState(0)
   const [result, setResult] = useState<ListResult | null>(null)
 
-  // [page, attempt]: the effect runs again when the page in the address changes
-  // or when the user clicks "Try again".
+  // [page, isAttention, attempt]: the effect runs again when the page or the view
+  // in the address changes, or when the user clicks "Try again".
   useEffect(() => {
-    // If the page changes before the answer arrives, ignore the old answer.
+    // If the address changes before the answer arrives, ignore the old answer.
     let ignore = false
-    listDocuments(page, documentsPageSize)
+    const request: ListRequest = { page, isAttention, attempt }
+    listDocuments(page, documentsPageSize, isAttention ? attentionStatuses : [])
       .then((data) => {
         if (!ignore) {
-          setResult({ page, attempt, status: 'loaded', data })
+          setResult({ ...request, status: 'loaded', data })
         }
       })
       .catch((caught: unknown) => {
         if (!ignore) {
-          setResult({ page, attempt, status: 'error', message: getErrorMessage(caught) })
+          setResult({ ...request, status: 'error', message: getErrorMessage(caught) })
         }
       })
 
     return () => {
       ignore = true
     }
-  }, [page, attempt])
+  }, [page, isAttention, attempt])
+
+  // The counts for the line "1 expired and 2 expiring soon. Show them", only in the
+  // view of all the documents. It loads again with the list (attempt), so a delete
+  // updates the counts too. If the call fails, the line is not shown.
+  const [summary, setSummary] = useState<SummaryResult | null>(null)
+  useEffect(() => {
+    if (isAttention) {
+      return
+    }
+
+    let ignore = false
+    getDocumentSummary()
+      .then((data) => {
+        if (!ignore) {
+          setSummary({ attempt, data })
+        }
+      })
+      .catch(() => {
+        // Nothing to show: the list works without the line.
+      })
+
+    return () => {
+      ignore = true
+    }
+  }, [isAttention, attempt])
 
   // The countries and types, only to show "Passport" instead of PASSPORT.
   // The list does not wait for them: without them (still loading, or the call
@@ -122,10 +174,18 @@ function DocumentsPage() {
     // A question or an error of the old page does not belong to the new one.
     setConfirmingId(null)
     setDeleteError(null)
-    // Page 1 is the default, so the address stays clean: /documents.
+    // The view stays the same. Page 1 is the default, so the address stays clean:
+    // /documents, or /documents?filter=attention.
+    const params: Record<string, string> = {}
+    if (isAttention) {
+      params.filter = attentionFilter
+    }
+    if (newPage !== 1) {
+      params.page = String(newPage)
+    }
     // replace + state: after a delete, the message goes with the address,
     // and the Back button does not show the deleted document again.
-    setSearchParams(newPage === 1 ? {} : { page: String(newPage) }, state && { replace: true, state })
+    setSearchParams(params, state && { replace: true, state })
   }
 
   async function handleDelete(document: DocumentResponse, itemsOnPage: number) {
@@ -163,18 +223,41 @@ function DocumentsPage() {
     setAttempt((value) => value + 1)
   }
 
-  // A result of another page or another attempt is old: the answer for this one
+  // A result of another page, view or attempt is old: the answer for this one
   // is on its way. So "loading" is not a separate state: it is "no current result".
-  const current = result?.page === page && result.attempt === attempt ? result : null
+  const current =
+    result?.page === page && result.isAttention === isAttention && result.attempt === attempt
+      ? result
+      : null
+
+  // The line shows only the counts of this attempt, never old ones after a delete.
+  const attentionCounts =
+    !isAttention && summary?.attempt === attempt
+      ? attentionCountsText(summary.data.expired, summary.data.expiringSoon)
+      : ''
 
   return (
     <PageLayout>
       <div className="documents-header">
-        <h1>My documents</h1>
+        <h1>{isAttention ? 'Needs attention' : 'My documents'}</h1>
         <Link className="button button-primary" to="/documents/new" state={formState}>
           Add document
         </Link>
       </div>
+
+      {isAttention && (
+        <p className="documents-view-text">
+          Expired and expiring soon documents, the earliest expiry date first.{' '}
+          <Link to="/documents">Show all documents</Link>
+        </p>
+      )}
+
+      {/* Not role="alert": it is a part of the page, not news to announce. */}
+      {attentionCounts && current?.status === 'loaded' && (
+        <p className="documents-attention">
+          {attentionCounts} <Link to={attentionListPath}>Show them</Link>
+        </p>
+      )}
 
       {message && !deleteError && <Alert variant="success">{message}</Alert>}
       {deleteError && <Alert variant="error">{deleteError}</Alert>}
@@ -195,6 +278,7 @@ function DocumentsPage() {
       {current?.status === 'loaded' && (
         <DocumentsList
           data={current.data}
+          isAttention={isAttention}
           countries={countries}
           formState={formState}
           onPageChange={goToPage}
@@ -218,6 +302,8 @@ type DeleteState = {
 
 type DocumentsListProps = {
   data: PagedResponse<DocumentResponse>
+  // True in the "Needs attention" view, which has its own empty message.
+  isAttention: boolean
   countries: CountryOption[] | null
   formState: DocumentFormState
   onPageChange: (page: number) => void
@@ -231,6 +317,7 @@ type DocumentsListProps = {
 // there is nothing to show.
 function DocumentsList({
   data,
+  isAttention,
   countries,
   formState,
   onPageChange,
@@ -239,6 +326,24 @@ function DocumentsList({
   onCancelDelete,
   onConfirmDelete,
 }: DocumentsListProps) {
+  // No document needs attention, for example after the last one was updated or deleted.
+  if (data.totalCount === 0 && isAttention) {
+    return (
+      <div className="documents-empty">
+        <EmptyState
+          title="Nothing needs attention"
+          action={
+            <Link className="button button-primary" to="/documents">
+              Show all documents
+            </Link>
+          }
+        >
+          None of your documents is expired or expires in the next 30 days.
+        </EmptyState>
+      </div>
+    )
+  }
+
   // The user has no documents at all.
   if (data.totalCount === 0) {
     return (
