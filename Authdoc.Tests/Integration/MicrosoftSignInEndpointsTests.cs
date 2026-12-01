@@ -185,6 +185,20 @@ public class MicrosoftSignInEndpointsTests : IClassFixture<AuthdocApiFactory>
     }
 
     [Fact]
+    public async Task Callback_WorkAccountWithUnverifiedEmail_RedirectsToEmailNotVerified()
+    {
+        // Arrange
+        // A work tenant that does not prove the email domain (no xms_edov).
+        var identity = new MicrosoftIdentity("11111111-2222-3333-4444-555555555555", "endpoint-unverified", "someone@company.com", EmailVerified: false, "Someone");
+
+        // Act
+        var target = await SignInAtMicrosoftAsync(identity);
+
+        // Assert
+        Assert.Equal("/sign-in/microsoft#error=email_not_verified", target);
+    }
+
+    [Fact]
     public async Task Callback_AccessDenied_RedirectsToCancelled()
     {
         // Arrange
