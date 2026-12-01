@@ -209,6 +209,23 @@ public class MicrosoftSignInEndpointsTests : IClassFixture<AuthdocApiFactory>
     }
 
     [Fact]
+    public async Task Callback_UnexpectedError_RedirectsToFailed()
+    {
+        // Arrange
+        var start = await _client.GetAsync("/api/auth/microsoft/start");
+        var state = QueryHelpers.ParseQuery(start.Headers.Location!.Query)["state"].ToString();
+        _factory.MicrosoftClient.NextRedeemException = new InvalidOperationException("Something broke");
+
+        // Act
+        var response = await _client.GetAsync($"/api/auth/microsoft/callback?code=authorization-code&state={Uri.EscapeDataString(state)}");
+
+        // Assert
+        // The person is sent back to the web app with a message, never to a raw error page.
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal("/sign-in/microsoft#error=failed", response.Headers.Location!.OriginalString);
+    }
+
+    [Fact]
     public async Task Exchange_UnknownResult_Returns400MicrosoftResultInvalid()
     {
         // Act

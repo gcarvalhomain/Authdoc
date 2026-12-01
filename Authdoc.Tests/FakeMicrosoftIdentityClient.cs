@@ -8,6 +8,9 @@ public sealed class FakeMicrosoftIdentityClient : IMicrosoftIdentityClient
     // The identity that the next code redeem returns. Null acts like Microsoft refusing the code.
     public MicrosoftIdentity? NextIdentity { get; set; }
 
+    // When set, the next redeem throws it, like a broken network or database.
+    public Exception? NextRedeemException { get; set; }
+
     public string? LastCodeVerifier { get; private set; }
     public string? LastNonce { get; private set; }
     public string? LastCodeChallenge { get; private set; }
@@ -22,6 +25,12 @@ public sealed class FakeMicrosoftIdentityClient : IMicrosoftIdentityClient
     {
         LastCodeVerifier = codeVerifier;
         LastNonce = expectedNonce;
+        if (NextRedeemException is { } exception)
+        {
+            NextRedeemException = null;
+            throw exception;
+        }
+
         return Task.FromResult(NextIdentity);
     }
 }

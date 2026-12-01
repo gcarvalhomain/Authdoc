@@ -32,10 +32,21 @@ public static class EndpointsMicrosoftSignIn
 
         // Microsoft sends the person back here. Every answer is a redirect to the web app page,
         // never an error page; the reason of a failure goes to the log.
-        app.MapGet("/api/auth/microsoft/callback", async (string? code, string? state, string? error, HttpContext httpContext, MicrosoftSignInService microsoftSignInService) =>
+        app.MapGet("/api/auth/microsoft/callback", async (string? code, string? state, string? error, HttpContext httpContext, MicrosoftSignInService microsoftSignInService, ILogger<MicrosoftSignInService> logger) =>
         {
-            var target = await microsoftSignInService.CompleteAsync(code, state, error, ReadBrowserCookie(httpContext));
-            return Results.Redirect(target);
+            try
+            {
+                var target = await microsoftSignInService.CompleteAsync(code, state, error, ReadBrowserCookie(httpContext));
+                return Results.Redirect(target);
+            }
+            catch (Exception exception)
+            {
+                // The person arrives here in the browser, not through a fetch, so an unexpected error
+                // (the database after its retries, for example) still ends on the web app page with a
+                // message, instead of the API's JSON 500. The details go to the log, never the code.
+                logger.LogError(exception, "The Microsoft callback failed with an unexpected error.");
+                return Results.Redirect(MicrosoftSignInService.ErrorTarget(MicrosoftSignInErrors.Failed));
+            }
         });
 
         app.MapPost("/api/auth/microsoft/exchange", async (MicrosoftExchangeRequest request, HttpContext httpContext, IHostEnvironment environment, MicrosoftSignInService microsoftSignInService) =>
