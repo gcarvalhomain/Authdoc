@@ -199,6 +199,7 @@ Personal Microsoft accounts (Outlook, Hotmail, Live) and work or school accounts
 
 Rules:
 
+- Every step runs in the browser that started it: `start` sets an `HttpOnly` cookie, and the callback, `exchange` and `link` need it (the web app's `fetch` sends it on its own, because it is the same site). A callback or a result opened in another browser answers `#error=failed` or `400 MICROSOFT_RESULT_INVALID`. See [Security](security.md#sign-in-with-microsoft).
 - The one-time result lives 10 minutes and works once. `exchange` uses it in the first two cases; in the third it stays for `link`, which uses it on success. After 5 wrong passwords it stops working. An unknown, used or expired result answers `400 MICROSOFT_RESULT_INVALID`.
 - A wrong password on `link` answers `401 INVALID_CREDENTIALS`. An account already linked to another Microsoft account answers `409 MICROSOFT_ALREADY_LINKED`, and nothing is linked.
 - The Microsoft account is identified by its tenant and object ids, never by its email. A later sign-in does not change the Authdoc email or name, even if they changed at Microsoft.

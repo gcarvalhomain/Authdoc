@@ -23,6 +23,7 @@ public class MicrosoftSignInServiceTests
     private readonly ManagerDbContext _context;
     private readonly FakeMicrosoftIdentityClient _microsoft = new();
     private readonly MicrosoftSignInService _service;
+    private string? _browser; // The browser binding (cookie value) of this test's browser.
 
     public MicrosoftSignInServiceTests()
     {
@@ -78,13 +79,15 @@ public class MicrosoftSignInServiceTests
     {
         var state = await StartAndReadStateAsync();
         _microsoft.NextIdentity = identity;
-        return await _service.CompleteAsync("authorization-code", state, error: null);
+        return await _service.CompleteAsync("authorization-code", state, error: null, _browser);
     }
 
+    // Acts like the browser: keeps the binding (the cookie) that the last start gave it.
     private async Task<string> StartAndReadStateAsync()
     {
-        var authorizeUrl = await _service.StartAsync();
-        return QueryHelpers.ParseQuery(authorizeUrl!.Query)["state"].ToString();
+        var start = await _service.StartAsync(_browser);
+        _browser = start!.BrowserBinding;
+        return QueryHelpers.ParseQuery(start.AuthorizeUrl.Query)["state"].ToString();
     }
 
     private static string ResultOf(string target)
@@ -101,7 +104,7 @@ public class MicrosoftSignInServiceTests
         var service = CreateService(context, new FakeMicrosoftIdentityClient(), configured: false);
 
         // Act
-        var url = await service.StartAsync();
+        var url = await service.StartAsync(currentBrowserBinding: null);
 
         // Assert
         Assert.Null(url);
@@ -124,6 +127,93 @@ public class MicrosoftSignInServiceTests
     }
 
     [Fact]
+    public async Task StartAsync_Configured_SavesOnlyTheHashOfTheBrowserBinding()
+    {
+        // Act
+        var start = await _service.StartAsync(currentBrowserBinding: null);
+
+        // Assert
+        var attempt = Assert.Single(_context.MicrosoftSignIns);
+        Assert.False(string.IsNullOrEmpty(start!.BrowserBinding));
+        Assert.Equal(Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(start.BrowserBinding))), attempt.BrowserBindingHash);
+    }
+
+    [Fact]
+    public async Task StartAsync_BrowserAlreadyHasABinding_ReusesIt()
+    {
+        // Arrange
+        // A double click: the second start must not leave the browser with a cookie of another attempt.
+        var first = await _service.StartAsync(currentBrowserBinding: null);
+
+        // Act
+        var second = await _service.StartAsync(first!.BrowserBinding);
+
+        // Assert
+        Assert.Equal(first.BrowserBinding, second!.BrowserBinding);
+    }
+
+    [Fact]
+    public async Task CompleteAsync_OtherBrowser_RedirectsToFailedAndKeepsTheAttempt()
+    {
+        // Arrange
+        // Login CSRF: an attacker starts with their own Microsoft account and sends the callback link to a victim.
+        var state = await StartAndReadStateAsync();
+        _microsoft.NextIdentity = PersonalIdentity("attacker@outlook.com");
+
+        // Act
+        var target = await _service.CompleteAsync("authorization-code", state, error: null, browserBinding: "binding-of-the-victim");
+
+        // Assert
+        Assert.Equal("/sign-in/microsoft#error=failed", target);
+        Assert.Empty(_context.Users);
+        Assert.Null(Assert.Single(_context.MicrosoftSignIns).UsedAt);
+    }
+
+    [Fact]
+    public async Task CompleteAsync_NoBrowserBinding_RedirectsToFailed()
+    {
+        // Arrange
+        var state = await StartAndReadStateAsync();
+        _microsoft.NextIdentity = PersonalIdentity("no-cookie@outlook.com");
+
+        // Act
+        var target = await _service.CompleteAsync("authorization-code", state, error: null, browserBinding: null);
+
+        // Assert
+        Assert.Equal("/sign-in/microsoft#error=failed", target);
+    }
+
+    [Fact]
+    public async Task ExchangeAsync_OtherBrowser_IsInvalid()
+    {
+        // Arrange
+        // The attacker stops at "#result=..." and sends that link instead.
+        var result = ResultOf(await SignInAtMicrosoftAsync(PersonalIdentity("result-attacker@outlook.com")));
+
+        // Act
+        var exchange = await _service.ExchangeAsync(result, "binding-of-the-victim");
+
+        // Assert
+        Assert.Equal(MicrosoftExchangeStatus.Invalid, exchange.Status);
+        Assert.Equal(MicrosoftExchangeStatus.SignedIn, (await _service.ExchangeAsync(result, _browser)).Status);
+    }
+
+    [Fact]
+    public async Task LinkAsync_OtherBrowser_IsInvalid()
+    {
+        // Arrange
+        await AddPasswordUserAsync("link-other-browser@outlook.com");
+        var result = ResultOf(await SignInAtMicrosoftAsync(PersonalIdentity("link-other-browser@outlook.com")));
+
+        // Act
+        var link = await _service.LinkAsync(result, Password, "binding-of-another-browser");
+
+        // Assert
+        Assert.Equal(MicrosoftLinkStatus.Invalid, link.Status);
+        Assert.Empty(_context.ExternalLogins);
+    }
+
+    [Fact]
     public async Task StartAsync_ExpiredAttemptsExist_RemovesThem()
     {
         // Arrange
@@ -138,7 +228,7 @@ public class MicrosoftSignInServiceTests
         await _context.SaveChangesAsync();
 
         // Act
-        await _service.StartAsync();
+        await _service.StartAsync(currentBrowserBinding: null);
 
         // Assert
         Assert.DoesNotContain(_context.MicrosoftSignIns, attempt => attempt.StateHash == "old");
@@ -149,7 +239,7 @@ public class MicrosoftSignInServiceTests
     {
         // Act
         var target = await SignInAtMicrosoftAsync(PersonalIdentity("new-person@outlook.com"));
-        var exchange = await _service.ExchangeAsync(ResultOf(target));
+        var exchange = await _service.ExchangeAsync(ResultOf(target), _browser);
 
         // Assert
         Assert.Equal(MicrosoftExchangeStatus.SignedIn, exchange.Status);
@@ -181,12 +271,12 @@ public class MicrosoftSignInServiceTests
     {
         // Arrange
         var first = await SignInAtMicrosoftAsync(PersonalIdentity("linked@outlook.com"));
-        var firstSession = await _service.ExchangeAsync(ResultOf(first));
+        var firstSession = await _service.ExchangeAsync(ResultOf(first), _browser);
 
         // Act
         // The email changed at Microsoft, but the identity (tid + oid) is the same.
         var second = await SignInAtMicrosoftAsync(PersonalIdentity("changed@outlook.com"));
-        var secondSession = await _service.ExchangeAsync(ResultOf(second));
+        var secondSession = await _service.ExchangeAsync(ResultOf(second), _browser);
 
         // Assert
         Assert.Equal(MicrosoftExchangeStatus.SignedIn, secondSession.Status);
@@ -203,7 +293,7 @@ public class MicrosoftSignInServiceTests
 
         // Act
         var target = await SignInAtMicrosoftAsync(PersonalIdentity("maria@outlook.com"));
-        var exchange = await _service.ExchangeAsync(ResultOf(target));
+        var exchange = await _service.ExchangeAsync(ResultOf(target), _browser);
 
         // Assert
         Assert.Equal(MicrosoftExchangeStatus.LinkRequired, exchange.Status);
@@ -221,7 +311,7 @@ public class MicrosoftSignInServiceTests
 
         // Act
         var target = await SignInAtMicrosoftAsync(PersonalIdentity("Maria-Case@Outlook.com"));
-        var exchange = await _service.ExchangeAsync(ResultOf(target));
+        var exchange = await _service.ExchangeAsync(ResultOf(target), _browser);
 
         // Assert
         Assert.Equal(MicrosoftExchangeStatus.LinkRequired, exchange.Status);
@@ -262,7 +352,7 @@ public class MicrosoftSignInServiceTests
         var state = await StartAndReadStateAsync();
 
         // Act
-        var target = await _service.CompleteAsync(code: null, state, error: "access_denied");
+        var target = await _service.CompleteAsync(code: null, state, error: "access_denied", _browser);
 
         // Assert
         Assert.Equal("/sign-in/microsoft#error=cancelled", target);
@@ -276,7 +366,7 @@ public class MicrosoftSignInServiceTests
         var state = await StartAndReadStateAsync();
 
         // Act
-        var target = await _service.CompleteAsync(code: null, state, error: "server_error");
+        var target = await _service.CompleteAsync(code: null, state, error: "server_error", _browser);
 
         // Assert
         Assert.Equal("/sign-in/microsoft#error=failed", target);
@@ -289,7 +379,7 @@ public class MicrosoftSignInServiceTests
         _microsoft.NextIdentity = PersonalIdentity("unknown-state@outlook.com");
 
         // Act
-        var target = await _service.CompleteAsync("authorization-code", "a-state-nobody-made", error: null);
+        var target = await _service.CompleteAsync("authorization-code", "a-state-nobody-made", error: null, _browser);
 
         // Assert
         Assert.Equal("/sign-in/microsoft#error=failed", target);
@@ -302,11 +392,11 @@ public class MicrosoftSignInServiceTests
         // Arrange
         var state = await StartAndReadStateAsync();
         _microsoft.NextIdentity = PersonalIdentity("twice@outlook.com");
-        await _service.CompleteAsync("authorization-code", state, error: null);
+        await _service.CompleteAsync("authorization-code", state, error: null, _browser);
 
         // Act
         // The person reloads the callback page.
-        var second = await _service.CompleteAsync("authorization-code", state, error: null);
+        var second = await _service.CompleteAsync("authorization-code", state, error: null, _browser);
 
         // Assert
         Assert.Equal("/sign-in/microsoft#error=failed", second);
@@ -324,7 +414,7 @@ public class MicrosoftSignInServiceTests
         _microsoft.NextIdentity = PersonalIdentity("expired@outlook.com");
 
         // Act
-        var target = await _service.CompleteAsync("authorization-code", state, error: null);
+        var target = await _service.CompleteAsync("authorization-code", state, error: null, _browser);
 
         // Assert
         Assert.Equal("/sign-in/microsoft#error=failed", target);
@@ -358,10 +448,10 @@ public class MicrosoftSignInServiceTests
     {
         // Arrange
         var result = ResultOf(await SignInAtMicrosoftAsync(PersonalIdentity("exchange-twice@outlook.com")));
-        await _service.ExchangeAsync(result);
+        await _service.ExchangeAsync(result, _browser);
 
         // Act
-        var second = await _service.ExchangeAsync(result);
+        var second = await _service.ExchangeAsync(result, _browser);
 
         // Assert
         Assert.Equal(MicrosoftExchangeStatus.Invalid, second.Status);
@@ -378,7 +468,7 @@ public class MicrosoftSignInServiceTests
         await _context.SaveChangesAsync();
 
         // Act
-        var exchange = await _service.ExchangeAsync(result);
+        var exchange = await _service.ExchangeAsync(result, _browser);
 
         // Assert
         Assert.Equal(MicrosoftExchangeStatus.Invalid, exchange.Status);
@@ -388,7 +478,7 @@ public class MicrosoftSignInServiceTests
     public async Task ExchangeAsync_UnknownResult_IsInvalid()
     {
         // Act
-        var exchange = await _service.ExchangeAsync("a-result-nobody-made");
+        var exchange = await _service.ExchangeAsync("a-result-nobody-made", _browser);
 
         // Assert
         Assert.Equal(MicrosoftExchangeStatus.Invalid, exchange.Status);
@@ -400,10 +490,10 @@ public class MicrosoftSignInServiceTests
         // Arrange
         await AddPasswordUserAsync("link-twice@outlook.com");
         var result = ResultOf(await SignInAtMicrosoftAsync(PersonalIdentity("link-twice@outlook.com")));
-        await _service.ExchangeAsync(result);
+        await _service.ExchangeAsync(result, _browser);
 
         // Act
-        var second = await _service.ExchangeAsync(result);
+        var second = await _service.ExchangeAsync(result, _browser);
 
         // Assert
         Assert.Equal(MicrosoftExchangeStatus.LinkRequired, second.Status);
@@ -417,7 +507,7 @@ public class MicrosoftSignInServiceTests
         var result = ResultOf(await SignInAtMicrosoftAsync(PersonalIdentity("link-right@outlook.com", objectId: "object-link")));
 
         // Act
-        var link = await _service.LinkAsync(result, Password);
+        var link = await _service.LinkAsync(result, Password, _browser);
 
         // Assert
         Assert.Equal(MicrosoftLinkStatus.SignedIn, link.Status);
@@ -427,7 +517,7 @@ public class MicrosoftSignInServiceTests
         Assert.Equal(user.Id, login.UserId);
         Assert.Equal($"{MicrosoftIdTokenValidator.PersonalAccountsTenantId}:object-link", login.ProviderKey);
         // The result is used up: it cannot sign in again.
-        Assert.Equal(MicrosoftLinkStatus.Invalid, (await _service.LinkAsync(result, Password)).Status);
+        Assert.Equal(MicrosoftLinkStatus.Invalid, (await _service.LinkAsync(result, Password, _browser)).Status);
     }
 
     [Fact]
@@ -436,11 +526,11 @@ public class MicrosoftSignInServiceTests
         // Arrange
         var user = await AddPasswordUserAsync("link-then-sign-in@outlook.com");
         var result = ResultOf(await SignInAtMicrosoftAsync(PersonalIdentity("link-then-sign-in@outlook.com", objectId: "object-next")));
-        await _service.LinkAsync(result, Password);
+        await _service.LinkAsync(result, Password, _browser);
 
         // Act
         var next = await SignInAtMicrosoftAsync(PersonalIdentity("link-then-sign-in@outlook.com", objectId: "object-next"));
-        var exchange = await _service.ExchangeAsync(ResultOf(next));
+        var exchange = await _service.ExchangeAsync(ResultOf(next), _browser);
 
         // Assert
         Assert.Equal(MicrosoftExchangeStatus.SignedIn, exchange.Status);
@@ -455,13 +545,13 @@ public class MicrosoftSignInServiceTests
         var result = ResultOf(await SignInAtMicrosoftAsync(PersonalIdentity("link-wrong@outlook.com")));
 
         // Act
-        var link = await _service.LinkAsync(result, "wrong-password");
+        var link = await _service.LinkAsync(result, "wrong-password", _browser);
 
         // Assert
         Assert.Equal(MicrosoftLinkStatus.InvalidCredentials, link.Status);
         Assert.Empty(_context.ExternalLogins);
         // The pending link stays: the right password still works.
-        Assert.Equal(MicrosoftLinkStatus.SignedIn, (await _service.LinkAsync(result, Password)).Status);
+        Assert.Equal(MicrosoftLinkStatus.SignedIn, (await _service.LinkAsync(result, Password, _browser)).Status);
     }
 
     [Fact]
@@ -472,16 +562,16 @@ public class MicrosoftSignInServiceTests
         var result = ResultOf(await SignInAtMicrosoftAsync(PersonalIdentity("link-five@outlook.com")));
         for (var attempt = 0; attempt < 5; attempt++)
         {
-            Assert.Equal(MicrosoftLinkStatus.InvalidCredentials, (await _service.LinkAsync(result, "wrong-password")).Status);
+            Assert.Equal(MicrosoftLinkStatus.InvalidCredentials, (await _service.LinkAsync(result, "wrong-password", _browser)).Status);
         }
 
         // Act
-        var link = await _service.LinkAsync(result, Password);
+        var link = await _service.LinkAsync(result, Password, _browser);
 
         // Assert
         Assert.Equal(MicrosoftLinkStatus.Invalid, link.Status);
         Assert.Empty(_context.ExternalLogins);
-        Assert.Equal(MicrosoftExchangeStatus.Invalid, (await _service.ExchangeAsync(result)).Status);
+        Assert.Equal(MicrosoftExchangeStatus.Invalid, (await _service.ExchangeAsync(result, _browser)).Status);
     }
 
     [Fact]
@@ -495,7 +585,7 @@ public class MicrosoftSignInServiceTests
         var result = ResultOf(await SignInAtMicrosoftAsync(PersonalIdentity("already@outlook.com", objectId: "object-new")));
 
         // Act
-        var link = await _service.LinkAsync(result, Password);
+        var link = await _service.LinkAsync(result, Password, _browser);
 
         // Assert
         Assert.Equal(MicrosoftLinkStatus.AlreadyLinked, link.Status);
@@ -511,7 +601,7 @@ public class MicrosoftSignInServiceTests
         var result = ResultOf(await SignInAtMicrosoftAsync(PersonalIdentity("no-password@outlook.com")));
 
         // Act
-        var link = await _service.LinkAsync(result, Password);
+        var link = await _service.LinkAsync(result, Password, _browser);
 
         // Assert
         Assert.Equal(MicrosoftLinkStatus.InvalidCredentials, link.Status);
@@ -526,7 +616,7 @@ public class MicrosoftSignInServiceTests
         var result = ResultOf(await SignInAtMicrosoftAsync(PersonalIdentity("not-a-link@outlook.com")));
 
         // Act
-        var link = await _service.LinkAsync(result, Password);
+        var link = await _service.LinkAsync(result, Password, _browser);
 
         // Assert
         Assert.Equal(MicrosoftLinkStatus.Invalid, link.Status);

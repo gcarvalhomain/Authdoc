@@ -48,8 +48,10 @@ public class MicrosoftSignInService
 
     public static string ErrorTarget(string reason) => $"{CallbackPagePath}#error={reason}";
 
-    // Saves a new attempt and returns the Microsoft sign-in page. Null when the feature is off.
-    public async Task<Uri?> StartAsync()
+    // Saves a new attempt and returns the Microsoft sign-in page plus the browser binding, which the
+    // endpoint puts in a cookie. Null when the feature is off. A binding the browser already has is
+    // kept, so a double click does not leave the browser with the cookie of the other attempt.
+    public async Task<MicrosoftSignInStart?> StartAsync(string? currentBrowserBinding)
     {
         if (!_options.IsConfigured)
         {
@@ -59,6 +61,7 @@ public class MicrosoftSignInService
         var now = DateTime.UtcNow;
         await RemoveExpiredAttemptsAsync(now);
 
+        var browserBinding = IsWellFormedRandomValue(currentBrowserBinding) ? currentBrowserBinding! : CreateRandomValue();
         var state = CreateRandomValue(); // It ties the callback to this attempt (against forged callbacks).
         var nonce = CreateRandomValue(); // It ties the ID token to this attempt (against replayed tokens).
         var codeVerifier = CreateRandomValue(); // PKCE: only this server can redeem the code.
@@ -67,6 +70,7 @@ public class MicrosoftSignInService
         _context.MicrosoftSignIns.Add(new MicrosoftSignIn
         {
             StateHash = TokenHash.Compute(state),
+            BrowserBindingHash = TokenHash.Compute(browserBinding),
             Nonce = nonce,
             CodeVerifier = codeVerifier,
             CreatedAt = now,
@@ -74,12 +78,13 @@ public class MicrosoftSignInService
         });
         await _context.SaveChangesAsync();
 
-        return _microsoft.BuildAuthorizeUrl(state, nonce, codeChallenge);
+        return new MicrosoftSignInStart(_microsoft.BuildAuthorizeUrl(state, nonce, codeChallenge), browserBinding);
     }
 
     // Microsoft sends the person back here. Returns where to send the browser:
     // the web app page with "#result=<one-time code>" or "#error=<reason>".
-    public async Task<string> CompleteAsync(string? code, string? state, string? error)
+    // browserBinding is the cookie of the browser that opened the callback.
+    public async Task<string> CompleteAsync(string? code, string? state, string? error, string? browserBinding)
     {
         var now = DateTime.UtcNow;
         MicrosoftSignIn? attempt = null;
@@ -93,6 +98,13 @@ public class MicrosoftSignInService
         {
             _logger.LogWarning("Microsoft callback refused: the sign-in attempt is unknown, already used or expired.");
             return error == "access_denied" ? ErrorTarget(MicrosoftSignInErrors.Cancelled) : ErrorTarget(MicrosoftSignInErrors.Failed);
+        }
+
+        // Another browser (a link that someone sent): refused, and the attempt is left untouched for its own browser.
+        if (!IsSameBrowser(attempt, browserBinding))
+        {
+            _logger.LogWarning("Microsoft callback refused: it was opened in another browser than the one that started the sign-in.");
+            return ErrorTarget(MicrosoftSignInErrors.Failed);
         }
 
         // Used before Microsoft is called: a reload or a second tab with the same URL gets nothing.
@@ -150,10 +162,10 @@ public class MicrosoftSignInService
     }
 
     // Trades the one-time result for a session (cases 1 and 2), or tells that a password is needed (case 3).
-    public async Task<MicrosoftExchangeResult> ExchangeAsync(string resultCode)
+    public async Task<MicrosoftExchangeResult> ExchangeAsync(string resultCode, string? browserBinding)
     {
         var now = DateTime.UtcNow;
-        var attempt = await FindUsableResultAsync(resultCode, now);
+        var attempt = await FindUsableResultAsync(resultCode, browserBinding, now);
         if (attempt is null)
         {
             return new MicrosoftExchangeResult(MicrosoftExchangeStatus.Invalid, null, null);
@@ -183,10 +195,10 @@ public class MicrosoftSignInService
     }
 
     // Case 3: the email belongs to an account. The account's password links Microsoft to it.
-    public async Task<MicrosoftLinkResult> LinkAsync(string resultCode, string password)
+    public async Task<MicrosoftLinkResult> LinkAsync(string resultCode, string password, string? browserBinding)
     {
         var now = DateTime.UtcNow;
-        var attempt = await FindUsableResultAsync(resultCode, now);
+        var attempt = await FindUsableResultAsync(resultCode, browserBinding, now);
         if (attempt is null || attempt.Outcome != MicrosoftSignInOutcome.LinkRequired || attempt.PendingProviderKey is null)
         {
             return new MicrosoftLinkResult(MicrosoftLinkStatus.Invalid, null);
@@ -302,7 +314,8 @@ public class MicrosoftSignInService
         return null;
     }
 
-    private async Task<MicrosoftSignIn?> FindUsableResultAsync(string resultCode, DateTime now)
+    // The result works once, for 10 minutes, fewer than 5 wrong passwords, and only in the browser that started the sign-in.
+    private async Task<MicrosoftSignIn?> FindUsableResultAsync(string resultCode, string? browserBinding, DateTime now)
     {
         var resultCodeHash = TokenHash.Compute(resultCode);
         var attempt = await _context.MicrosoftSignIns.FirstOrDefaultAsync(signIn => signIn.ResultCodeHash == resultCodeHash);
@@ -311,7 +324,8 @@ public class MicrosoftSignInService
             || attempt.ResultUsedAt is not null
             || attempt.ResultExpiresAt is null
             || attempt.ResultExpiresAt <= now
-            || attempt.FailedLinkAttempts >= MaxFailedLinkAttempts)
+            || attempt.FailedLinkAttempts >= MaxFailedLinkAttempts
+            || !IsSameBrowser(attempt, browserBinding))
         {
             return null;
         }
@@ -379,7 +393,21 @@ public class MicrosoftSignInService
     {
         return Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
     }
+
+    // A cookie value that this class could have made: 43 base64url characters.
+    private static bool IsWellFormedRandomValue(string? value)
+    {
+        return value is { Length: 43 } && value.All(character => char.IsAsciiLetterOrDigit(character) || character is '-' or '_');
+    }
+
+    private static bool IsSameBrowser(MicrosoftSignIn attempt, string? browserBinding)
+    {
+        return !string.IsNullOrEmpty(browserBinding) && TokenHash.Compute(browserBinding) == attempt.BrowserBindingHash;
+    }
 }
+
+// The Microsoft sign-in page, and the value the browser must keep in a cookie until the sign-in ends.
+public sealed record MicrosoftSignInStart(Uri AuthorizeUrl, string BrowserBinding);
 
 // The reasons in "#error=<reason>". The web app shows a message for each one.
 public static class MicrosoftSignInErrors

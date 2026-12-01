@@ -128,6 +128,11 @@ namespace Authdoc.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("BrowserBindingHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
                     b.Property<string>("CodeVerifier")
                         .IsRequired()
                         .HasMaxLength(64)

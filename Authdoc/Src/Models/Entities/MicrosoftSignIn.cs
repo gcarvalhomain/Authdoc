@@ -10,6 +10,9 @@ public class MicrosoftSignIn
 
     public Guid Id { get; set; } = Guid.NewGuid();
     public string StateHash { get; set; } = string.Empty;
+    // Hash of the random cookie given to the browser that started the attempt. The callback, the
+    // exchange and the link work only in that browser, so a link sent by someone else does nothing (login CSRF).
+    public string BrowserBindingHash { get; set; } = string.Empty;
     public string Nonce { get; set; } = string.Empty;
     // Kept as it is, because the server sends it to Microsoft. It is never sent to the browser.
     public string CodeVerifier { get; set; } = string.Empty;

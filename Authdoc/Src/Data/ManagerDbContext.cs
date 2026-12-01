@@ -115,6 +115,10 @@ public class ManagerDbContext : DbContext
             entity.HasIndex(s => s.StateHash)
                 .IsUnique();
 
+            entity.Property(s => s.BrowserBindingHash)
+                .HasMaxLength(MicrosoftSignIn.HashLength)
+                .IsRequired();
+
             entity.Property(s => s.Nonce)
                 .HasMaxLength(MicrosoftSignIn.RandomValueMaxLength)
                 .IsRequired();

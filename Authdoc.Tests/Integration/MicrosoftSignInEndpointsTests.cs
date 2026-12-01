@@ -21,8 +21,19 @@ public class MicrosoftSignInEndpointsTests : IClassFixture<AuthdocApiFactory>
     public MicrosoftSignInEndpointsTests(AuthdocApiFactory factory)
     {
         _factory = factory;
-        // The redirects are the answer under test, so the client must not follow them.
-        _client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        _client = CreateBrowser(factory);
+    }
+
+    // A browser: it keeps cookies, uses HTTPS (the sign-in cookie is Secure) and does not follow
+    // redirects, because the redirects are the answer under test.
+    private static HttpClient CreateBrowser(AuthdocApiFactory factory)
+    {
+        return factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false,
+            BaseAddress = new Uri("https://localhost"),
+            HandleCookies = true
+        });
     }
 
     private static MicrosoftIdentity PersonalIdentity(string email, string objectId)
@@ -59,6 +70,56 @@ public class MicrosoftSignInEndpointsTests : IClassFixture<AuthdocApiFactory>
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         Assert.Equal("login.example", response.Headers.Location!.Host);
         Assert.False(string.IsNullOrEmpty(QueryHelpers.ParseQuery(response.Headers.Location.Query)["state"]));
+    }
+
+    [Fact]
+    public async Task Start_Configured_SetsTheBrowserCookie()
+    {
+        // Act
+        var response = await _client.GetAsync("/api/auth/microsoft/start");
+
+        // Assert
+        var cookie = Assert.Single(response.Headers.GetValues("Set-Cookie"));
+        Assert.StartsWith("authdoc_microsoft_signin=", cookie);
+        Assert.Contains("httponly", cookie, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("secure", cookie, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("samesite=lax", cookie, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("path=/api/auth/microsoft", cookie, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Callback_FromAnotherBrowser_RedirectsToFailed()
+    {
+        // Arrange
+        // Login CSRF: the attacker starts with their own Microsoft account and sends the callback link to a victim.
+        var start = await _client.GetAsync("/api/auth/microsoft/start");
+        var state = QueryHelpers.ParseQuery(start.Headers.Location!.Query)["state"].ToString();
+        _factory.MicrosoftClient.NextIdentity = PersonalIdentity("csrf-callback@outlook.com", "csrf-object-1");
+        var victim = CreateBrowser(_factory);
+
+        // Act
+        var response = await victim.GetAsync($"/api/auth/microsoft/callback?code=authorization-code&state={Uri.EscapeDataString(state)}");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal("/sign-in/microsoft#error=failed", response.Headers.Location!.OriginalString);
+    }
+
+    [Fact]
+    public async Task Exchange_FromAnotherBrowser_Returns400MicrosoftResultInvalid()
+    {
+        // Arrange
+        // The attacker stops at "#result=..." and sends that link instead.
+        var result = ResultOf(await SignInAtMicrosoftAsync(PersonalIdentity("csrf-result@outlook.com", "csrf-object-2")));
+        var victim = CreateBrowser(_factory);
+
+        // Act
+        var response = await victim.PostAsJsonAsync("/api/auth/microsoft/exchange", new { result });
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var error = await response.Content.ReadFromJsonAsync<ErrorResponse>();
+        Assert.Equal("MICROSOFT_RESULT_INVALID", error!.Code);
     }
 
     [Fact]
