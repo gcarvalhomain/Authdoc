@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import type { UserResponse } from '../api/types.ts'
 import { useAuth } from '../features/auth/AuthContext.ts'
 import ExpirySummaryCard from '../features/documents/ExpirySummaryCard.tsx'
+import { useDocumentSummary } from '../features/documents/useDocumentSummary.ts'
 import Badge from '../shared/ui/Badge.tsx'
 import Card from '../shared/ui/Card.tsx'
 import PageLayout from '../shared/ui/PageLayout.tsx'
@@ -108,6 +109,12 @@ function SignedInHome({ user }: SignedInHomeProps) {
     markHomeSeen(user.id)
   }, [user.id])
 
+  const summary = useDocumentSummary()
+
+  // The invite to add a document only when the user has none. The summary knows it;
+  // while it loads, or when it fails, the first visit is the best guess.
+  const hasDocuments = summary.status === 'loaded' ? summary.data.total > 0 : isReturning
+
   return (
     <PageLayout>
       <section className="home-welcome">
@@ -115,7 +122,7 @@ function SignedInHome({ user }: SignedInHomeProps) {
           {isReturning ? 'Welcome back' : 'Welcome'}, {user.name}
         </h1>
         <p className="home-lead">
-          {isReturning
+          {hasDocuments
             ? 'Your documents are organized and in one place.'
             : 'Add your first document to keep it organized and see when it expires.'}
         </p>
@@ -130,7 +137,7 @@ function SignedInHome({ user }: SignedInHomeProps) {
       </section>
 
       {/* The documents that expired or expire soon, from the API on every visit. */}
-      <ExpirySummaryCard />
+      <ExpirySummaryCard summary={summary} />
     </PageLayout>
   )
 }

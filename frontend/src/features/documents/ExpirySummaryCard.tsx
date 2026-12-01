@@ -1,22 +1,20 @@
-import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import type { DocumentSummaryResponse } from '../../api/types.ts'
 import Badge from '../../shared/ui/Badge.tsx'
 import Card from '../../shared/ui/Card.tsx'
 import Spinner from '../../shared/ui/Spinner.tsx'
-import { getDocumentSummary } from './api.ts'
 import {
   attentionListPath,
   daysLeftText,
   statusBadge,
   type DocumentFormState,
 } from './documentHelpers.ts'
+import type { SummaryState } from './useDocumentSummary.ts'
 import './ExpirySummaryCard.css'
 
-type SummaryState =
-  | { status: 'loading' }
-  | { status: 'loaded'; data: DocumentSummaryResponse }
-  | { status: 'failed' }
+type ExpirySummaryCardProps = {
+  // From useDocumentSummary: the page loads it, because it uses it for more than the card.
+  summary: SummaryState
+}
 
 // After Save or Cancel on the edit page, the user lands on the documents that
 // still need attention, not on the whole list.
@@ -26,29 +24,7 @@ const formState: DocumentFormState = { returnTo: attentionListPath }
 // or one line saying that everything is valid.
 // It is calculated by the API on every visit, so it cannot be dismissed:
 // it goes away when the user updates or deletes the documents.
-function ExpirySummaryCard() {
-  const [state, setState] = useState<SummaryState>({ status: 'loading' })
-
-  useEffect(() => {
-    // The user can leave the Home page before the answer arrives.
-    let ignore = false
-    getDocumentSummary()
-      .then((data) => {
-        if (!ignore) {
-          setState({ status: 'loaded', data })
-        }
-      })
-      .catch(() => {
-        if (!ignore) {
-          setState({ status: 'failed' })
-        }
-      })
-
-    return () => {
-      ignore = true
-    }
-  }, [])
-
+function ExpirySummaryCard({ summary: state }: ExpirySummaryCardProps) {
   if (state.status === 'loading') {
     return (
       <div className="expiry-summary-loading">

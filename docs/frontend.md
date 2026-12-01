@@ -39,7 +39,8 @@ The routes are in `frontend/src/app/App.tsx`.
 
 ### Home
 
-- A signed-in user sees "Welcome back, {name}" only when the page knows that the person was here before: the account was created before today, or this browser already showed the Home page to this user. Otherwise it is the first visit, and the page says "Welcome, {name}" and invites the user to add the first document.
+- A signed-in user sees "Welcome back, {name}" only when the page knows that the person was here before: the account was created before today, or this browser already showed the Home page to this user. Otherwise it is the first visit, and the page says "Welcome, {name}".
+- The text under the title invites the user to add the first document only when they have none. The page knows it from `GET /api/documents/summary` (`total`), so a first visit with documents (for example, in a new browser) does not ask for "your first document". While the summary loads, or when it fails, the first visit decides the text.
 - The mark is `authdoc.homeSeen.{userId}` in `localStorage` (`frontend/src/pages/welcome.ts`), one per user, so two people who share a browser do not mix. It holds no personal data. The text is decided when the page opens, so it does not change while the person reads it.
 - The API does not keep the last sign-in, so this is the best the frontend can tell. A `lastSignInAt` from the API would make it exact.
 - Under the welcome text, the "Needs attention" card (`frontend/src/features/documents/ExpirySummaryCard.tsx`) shows the state of the vault from `GET /api/documents/summary`: the counts with their badges, up to 5 expired or expiring soon documents (the earliest expiry date first, each a link to its edit page) and a link to the "Needs attention" view of the list. When every document is valid, it is one line: "All your documents are valid.". Without documents, or when the call fails, the card is not shown, and the Home page works as before.
