@@ -142,6 +142,14 @@ export type SetPasswordRequest = {
   confirmationPassword: string
 }
 
+// The proof that the account is yours, for DELETE /api/auth/me. An account with a
+// password sends the password; an account without one (made with Microsoft) sends
+// its own email. The other field is left out.
+export type DeleteAccountRequest = {
+  password?: string
+  email?: string
+}
+
 // result: the one-time code that the API put in the address of /sign-in/microsoft.
 export type MicrosoftExchangeRequest = {
   result: string
