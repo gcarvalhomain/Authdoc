@@ -2,6 +2,7 @@ import { Route, Routes, useLocation } from 'react-router'
 import RequireAuth from '../features/auth/RequireAuth.tsx'
 import AccountPage from '../features/auth/AccountPage.tsx'
 import ChangePasswordPage from '../features/auth/ChangePasswordPage.tsx'
+import DeleteAccountPage from '../features/auth/DeleteAccountPage.tsx'
 import DocumentsPage from '../features/documents/DocumentsPage.tsx'
 import EditDocumentPage from '../features/documents/EditDocumentPage.tsx'
 import ErrorBoundary from './ErrorBoundary.tsx'
@@ -33,6 +34,7 @@ function App() {
           <Route path="/account" element={<AccountPage />} />
           <Route path="/account/password" element={<ChangePasswordPage />} />
           <Route path="/account/password/set" element={<SetPasswordPage />} />
+          <Route path="/account/delete" element={<DeleteAccountPage />} />
           <Route path="/documents" element={<DocumentsPage />} />
           <Route path="/documents/new" element={<NewDocumentPage />} />
           {/* ":id" is a part of the address that the page reads with useParams. */}

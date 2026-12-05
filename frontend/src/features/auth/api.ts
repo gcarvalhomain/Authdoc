@@ -2,6 +2,7 @@ import { apiRequest } from '../../api/client.ts'
 import { authRequest } from '../../api/session.ts'
 import type {
   ChangePasswordRequest,
+  DeleteAccountRequest,
   LoginRequest,
   LoginResponse,
   MicrosoftExchangeRequest,
@@ -37,6 +38,12 @@ export function changePassword(request: ChangePasswordRequest): Promise<void> {
 // Unlike a change, it ends no session: nobody could have known a password that did not exist.
 export function setPassword(request: SetPasswordRequest): Promise<void> {
   return authRequest<void>('/auth/password/set', { method: 'POST', body: request })
+}
+
+// Deletes the account of the signed-in user, with all their documents, files and
+// sessions (204 No Content). Every token of the user stops working at once.
+export function deleteAccount(request: DeleteAccountRequest): Promise<void> {
+  return authRequest<void>('/auth/me', { method: 'DELETE', body: request })
 }
 
 // Sign in with Microsoft. The button is a plain link to /api/auth/microsoft/start (the

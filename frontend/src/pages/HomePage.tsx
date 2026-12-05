@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import type { UserResponse } from '../api/types.ts'
 import { useAuth } from '../features/auth/AuthContext.ts'
+import type { AccountDeletedState } from '../features/auth/DeleteAccountPage.tsx'
 import ExpirySummaryCard from '../features/documents/ExpirySummaryCard.tsx'
 import { useDocumentSummary } from '../features/documents/useDocumentSummary.ts'
+import Alert from '../shared/ui/Alert.tsx'
 import Badge from '../shared/ui/Badge.tsx'
 import Card from '../shared/ui/Card.tsx'
 import PageLayout from '../shared/ui/PageLayout.tsx'
@@ -25,9 +27,19 @@ const previewDocuments: PreviewDocument[] = [
   { name: 'Citizen card', detail: 'Expired 3 months ago', status: { label: 'Expired', variant: 'danger' } },
 ]
 
+// True only for the exact value that the delete account page sends.
+function readAccountDeleted(state: unknown): boolean {
+  return (
+    typeof state === 'object' &&
+    state !== null &&
+    (state as Partial<AccountDeletedState>).accountDeleted === true
+  )
+}
+
 function HomePage() {
   usePageTitle()
   const { auth } = useAuth()
+  const location = useLocation()
 
   if (auth.status === 'signedIn') {
     return <SignedInHome user={auth.user} />
@@ -35,6 +47,11 @@ function HomePage() {
 
   return (
     <PageLayout>
+      {readAccountDeleted(location.state) && (
+        <Alert variant="success">
+          Your account was deleted, with all your documents and files.
+        </Alert>
+      )}
       <section className="home-hero">
         <div>
           <p className="home-eyebrow">Personal document vault</p>

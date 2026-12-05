@@ -34,9 +34,10 @@ The routes are in `frontend/src/app/App.tsx`.
 | `/login` | Public | Sign in with email and password, or with Microsoft. After it, the page the user tried to open, or `/account` |
 | `/register` | Public | Create an account, or sign in with Microsoft. After it, the sign-in page opens with the email filled in |
 | `/sign-in/microsoft` | Public | Where Microsoft sends the person back: finishes the sign-in, asks for the password of an account that already uses the email, or shows why it failed (see [Sign in with Microsoft](#sign-in-with-microsoft)) |
-| `/account` | Signed in | My account: name, email, role, sign-up date and "Microsoft: Connected" when the account has it, and a "Change password" link (or "Set a password" for an account without one) |
+| `/account` | Signed in | My account: name, email, role, sign-up date and "Microsoft: Connected" when the account has it, a "Change password" link (or "Set a password" for an account without one), and a red "Delete account" area at the end |
 | `/account/password` | Signed in | Change password. After it, the sign-in page opens with "Your password was changed" |
 | `/account/password/set` | Signed in | Set a first password, for an account made with Microsoft. After it, "My account" opens with "Your password was set"; the session goes on |
+| `/account/delete` | Signed in | Delete account: asks for the password (or the email, for an account without one), then deletes the account and opens the home page with "Your account was deleted" (see [Delete account](#delete-account)) |
 | `/documents` | Signed in | My documents: 10 per page, as cards with the validity status, and Edit and Delete in each card. `?filter=attention` shows only the documents that need attention |
 | `/documents/new` | Signed in | Add a document |
 | `/documents/:id/edit` | Signed in | Edit a document |
@@ -53,6 +54,13 @@ The routes are in `frontend/src/app/App.tsx`.
 - The API does not keep the last sign-in, so this is the best the frontend can tell. A `lastSignInAt` from the API would make it exact.
 - Under the welcome text, the "Needs attention" card (`frontend/src/features/documents/ExpirySummaryCard.tsx`) shows the state of the vault from `GET /api/documents/summary`: the counts with their badges, up to 5 expired or expiring soon documents (the earliest expiry date first, each a link to its edit page) and a link to the "Needs attention" view of the list. When every document is valid, it is one line: "All your documents are valid.". Without documents, or when the call fails, the card is not shown, and the Home page works as before.
 - The notice is calculated by the API on every visit, so there is nothing to dismiss: it goes away when the documents are updated or deleted. The day texts ("Expires in 9 days", "Expired 10 days ago", "Expires today") come from `daysLeft` of the API; the frontend never counts days. Save or Cancel on an edit page opened from the card goes to the "Needs attention" view.
+
+### Delete account
+
+- "My account" ends with a "Delete account" area, with a red border, apart from the other actions. Its button only opens `/account/delete`; nothing is deleted before the confirmation.
+- The page loads the user with `GET /api/auth/me` and asks for one field: the password, or, for an account made with Microsoft (no password), the email of the account. It sends only that field to `DELETE /api/auth/me` (see [Deleting your own account](api.md#deleting-your-own-account)).
+- A wrong or empty password or email shows under the field. `409 LAST_ADMIN` shows at the top with what to do: "You are the last admin, so this account cannot be deleted. Make another user an admin first." Too many attempts (`429`) also shows at the top.
+- After `204` the account, its documents, files and sessions are gone, so the page forgets the session on this device and opens the home page with "Your account was deleted, with all your documents and files." The navigation and the sign-out run in one transition, like after a password change, so the message arrives and `RequireAuth` does not send the user to `/login`.
 
 ### My documents
 
