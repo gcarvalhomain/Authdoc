@@ -78,4 +78,26 @@ public static class ApiTestHelpers
 
         return (await response.Content.ReadFromJsonAsync<UserResponse>())!;
     }
+
+    // The Set-Cookie header of the refresh token cookie, or null when the response has none.
+    public static string? RefreshCookieHeader(this HttpResponseMessage response)
+    {
+        return response.Headers.TryGetValues("Set-Cookie", out var cookies)
+            ? cookies.FirstOrDefault(cookie => cookie.StartsWith("authdoc_refresh="))
+            : null;
+    }
+
+    // Checks that the response sets the refresh token cookie with the given value and the safe options.
+    public static void AssertRefreshCookie(this HttpResponseMessage response, string expectedToken)
+    {
+        var header = response.RefreshCookieHeader();
+        Assert.NotNull(header);
+        Assert.StartsWith($"authdoc_refresh={Uri.EscapeDataString(expectedToken)};", header);
+        var options = header.ToLowerInvariant();
+        Assert.Contains("httponly", options);
+        Assert.Contains("secure", options);
+        Assert.Contains("samesite=strict", options);
+        Assert.Contains("path=/api/auth", options);
+        Assert.Contains("expires=", options);
+    }
 }

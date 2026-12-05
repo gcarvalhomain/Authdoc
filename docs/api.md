@@ -48,9 +48,9 @@ The initial admin signs in the same way, with `admin@system.com` and the passwor
 | Method | Route | Access | Description |
 |---|---|---|---|
 | `POST` | `/api/auth/register` | Public | Creates an account, always with the `User` role |
-| `POST` | `/api/auth/login` | Public | Returns the JWT, the refresh token, their expiry times and the user |
-| `POST` | `/api/auth/refresh` | Public | Exchanges a valid refresh token for a new pair of tokens |
-| `POST` | `/api/auth/logout` | Public | Revokes the refresh token in the body (`{ "refreshToken": "..." }`) and returns `204` |
+| `POST` | `/api/auth/login` | Public | Returns the JWT, the refresh token, their expiry times and the user, and sets the refresh token cookie |
+| `POST` | `/api/auth/refresh` | Public | Exchanges a valid refresh token (cookie, or `{ "refreshToken": "..." }`) for a new pair of tokens |
+| `POST` | `/api/auth/logout` | Public | Revokes the refresh token (cookie, or `{ "refreshToken": "..." }`), deletes the cookie and returns `204` |
 | `GET` | `/api/auth/me` | Authenticated | Returns the current user, read from the database |
 | `PUT` | `/api/auth/password` | Authenticated | Changes the user's own password and ends every session of the user |
 | `POST` | `/api/auth/password/set` | Authenticated | Gives a first password to an account that has none (a Microsoft account): `{ "newPassword", "confirmationPassword" }`, `204` |
@@ -187,6 +187,9 @@ curl -X PUT http://localhost:5297/api/documents/<id>/file \
 - The JWT lives for 15 minutes. The refresh token lives for 7 days, works only once (each use returns a new one) and is stored only as a SHA-256 hash.
 - Logout revokes only the refresh token that was sent; the other sessions stay active. It always answers `204`, so it does not tell whether a token exists.
 - A password change revokes every refresh token of the user and makes every older JWT stop working.
+- **Refresh token cookie.** Sign-in, refresh and the Microsoft `exchange` and `link` also put the refresh token in the `authdoc_refresh` cookie: `HttpOnly`, `Secure` (not on `http://localhost` in development), `SameSite=Strict`, path `/api/auth`, and it expires with the refresh token. Refresh and logout read the cookie first and use the body only when there is no cookie, so a client without cookies (curl, Scalar) still sends `{ "refreshToken": "..." }`. Their body is optional. Neither cookie nor body answers `400 REFRESH_TOKEN_REQUIRED`.
+- The cookie is deleted by logout (always), by a password change, and by a refresh that answers `401`, because the token it holds is then dead.
+- For now the JSON answers still have `refreshToken`, for clients that do not use the cookie yet. It will leave the answers once the web app uses only the cookie.
 - A used refresh token that comes back is treated as stolen: every session of the user ends (all refresh tokens and all JWTs), and the answer is `401 INVALID_REFRESH_TOKEN`. This alarm does not fire within 10 seconds after the token was used (two tabs or a retry), for an expired token, or a second time for the same token.
 - A role change or a user deletion works at once: the next request with an old token gets `401 UNAUTHORIZED`.
 
