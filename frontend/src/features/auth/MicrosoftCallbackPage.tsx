@@ -16,6 +16,7 @@ import Button from '../../shared/ui/Button.tsx'
 import Card from '../../shared/ui/Card.tsx'
 import Input from '../../shared/ui/Input.tsx'
 import PageLayout from '../../shared/ui/PageLayout.tsx'
+import { usePageTitle } from '../../shared/ui/usePageTitle.ts'
 import Spinner from '../../shared/ui/Spinner.tsx'
 import './AuthPage.css'
 
@@ -72,6 +73,7 @@ function firstView(fragment: Fragment): View {
 }
 
 function MicrosoftCallbackPage() {
+  usePageTitle('Sign in with Microsoft')
   const navigate = useNavigate()
   const { signIn } = useAuth()
   // A function in useState runs only on the first render, so the fragment is read once.

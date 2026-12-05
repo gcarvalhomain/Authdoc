@@ -22,6 +22,7 @@ import Button from '../../shared/ui/Button.tsx'
 import Card from '../../shared/ui/Card.tsx'
 import EmptyState from '../../shared/ui/EmptyState.tsx'
 import PageLayout from '../../shared/ui/PageLayout.tsx'
+import { usePageTitle } from '../../shared/ui/usePageTitle.ts'
 import Spinner from '../../shared/ui/Spinner.tsx'
 import '../../shared/ui/Button.css'
 import {
@@ -72,6 +73,7 @@ function DocumentsPage() {
   // ?filter=attention: only the expired and expiring soon documents.
   // Any other value shows all of them, like a wrong ?page shows page 1.
   const isAttention = searchParams.get('filter') === attentionFilter
+  usePageTitle(isAttention ? 'Needs attention' : 'My documents')
 
   // The form sends a message here after a save, like "Document added.".
   // A click on Previous or Next opens a new address without it, so it goes away.

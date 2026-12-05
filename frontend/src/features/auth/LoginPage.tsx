@@ -15,6 +15,7 @@ import Button from '../../shared/ui/Button.tsx'
 import Card from '../../shared/ui/Card.tsx'
 import Input from '../../shared/ui/Input.tsx'
 import PageLayout from '../../shared/ui/PageLayout.tsx'
+import { usePageTitle } from '../../shared/ui/usePageTitle.ts'
 import MicrosoftSignInButton from './MicrosoftSignInButton.tsx'
 import type { PasswordChangedState } from './ChangePasswordPage.tsx'
 import './AuthPage.css'
@@ -52,6 +53,7 @@ function readPasswordChanged(state: unknown): boolean {
 }
 
 function LoginPage() {
+  usePageTitle('Sign in')
   const location = useLocation()
   const navigate = useNavigate()
   const { auth, signIn } = useAuth()

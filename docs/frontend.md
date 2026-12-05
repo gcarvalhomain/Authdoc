@@ -39,6 +39,9 @@ The routes are in `frontend/src/app/App.tsx`.
 | `/documents/:id/edit` | Signed in | Edit a document |
 | any other | Public | Page not found |
 
+- **Tab title:** every page calls `usePageTitle` (`shared/ui/usePageTitle.ts`), so the browser tab shows the page and the app name, for example "My documents · Authdoc". The home page shows only "Authdoc".
+- **Error page:** `ErrorBoundary` (`app/ErrorBoundary.tsx`) wraps the routes. When a page throws an error while it draws, it shows "Something went wrong" with "Reload the page" and "Go to the home page", instead of a blank screen. A new address (a link or Back) clears it. Errors of API calls do not reach it: the pages show those as messages.
+
 ### Home
 
 - A signed-in user sees "Welcome back, {name}" only when the page knows that the person was here before: the account was created before today, or this browser already showed the Home page to this user. Otherwise it is the first visit, and the page says "Welcome, {name}".
@@ -125,15 +128,15 @@ frontend/
 ├── vite.config.ts      # Dev server and /api forward
 └── src/
     ├── main.tsx              # Entry point, with the router and the session provider
-    ├── app/                  # App.tsx: the routes
+    ├── app/                  # App.tsx (the routes) and ErrorBoundary.tsx (the error page instead of a blank screen)
     ├── styles/               # index.css: the visual identity (colors, fonts, sizes and spacing as CSS variables)
     ├── api/                  # HTTP only: client.ts (apiRequest), session.ts (tokens), types.ts (the API DTOs)
     ├── features/             # One folder per feature: its API calls, pages, components and CSS
     │   ├── auth/             # Sign in, sign up, Sign in with Microsoft, account, password, and the session in React (AuthContext, AuthProvider, RequireAuth)
     │   └── documents/        # List, add, edit and delete documents
-    ├── pages/                # Pages of no feature: Home, Not found
+    ├── pages/                # Pages of no feature: Home, Not found, Error
     └── shared/
-        ├── ui/               # Shared components: Alert, Badge, Button, Card, EmptyState, Input, PageLayout, Select, Spinner, TextArea
+        ├── ui/               # Shared components: Alert, Badge, Button, Card, EmptyState, Input, PageLayout, Select, Spinner, TextArea; the usePageTitle hook
         └── errors/           # The text for each error code, and the field of a form that shows it
 ```
 

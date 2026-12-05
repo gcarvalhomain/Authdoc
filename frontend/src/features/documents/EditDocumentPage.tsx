@@ -5,6 +5,7 @@ import { documentNotFound, getErrorMessage } from '../../shared/errors/errorMess
 import type { DocumentFile, DocumentRequest, DocumentResponse } from '../../api/types.ts'
 import Alert from '../../shared/ui/Alert.tsx'
 import PageLayout from '../../shared/ui/PageLayout.tsx'
+import { usePageTitle } from '../../shared/ui/usePageTitle.ts'
 import DocumentFileArea from './DocumentFileArea.tsx'
 import DocumentForm from './DocumentForm.tsx'
 import {
@@ -23,6 +24,7 @@ type LoadResult =
   | { id: string; status: 'error'; message: string }
 
 function EditDocumentPage() {
+  usePageTitle('Edit document')
   // useParams reads the parts of the address: for /documents/123/edit, id is "123".
   // The route always has an id, so "?? ''" only satisfies TypeScript.
   const id = useParams().id ?? ''
