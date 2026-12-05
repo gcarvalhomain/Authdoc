@@ -24,6 +24,13 @@ public static class DocumentNumber
             return number.Trim();
         }
 
+        return RemoveSeparators(number);
+    }
+
+    // Separators removed and letters in upper case: the saved form of every number but OTHER.
+    // The document search uses it too, so a number typed as printed on the card still matches.
+    public static string RemoveSeparators(string number)
+    {
         var clean = new StringBuilder(number.Length);
         foreach (var character in number)
         {

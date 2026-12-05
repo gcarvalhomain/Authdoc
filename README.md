@@ -23,7 +23,7 @@ It is a portfolio project, built to practice a complete and secure backend, a fr
 
 **Documents**
 
-- Add, list (with pagination), read, edit and delete your own documents
+- Add, list (with pagination, search and sort), read, edit and delete your own documents
 - Another user's document always answers `404`, so the API never reveals that it exists
 - An expiry summary (how many documents are valid, expiring soon or expired) and a status filter on the list
 

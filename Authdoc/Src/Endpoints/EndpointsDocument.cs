@@ -15,6 +15,7 @@ namespace Authdoc.Endpoints;
 public static class EndpointsDocument
 {
     private const int MaxPageSize = 100;
+    private const int SearchMaxLength = 100;
 
     public static void MapDocumentEndpoints(this WebApplication app)
     {
@@ -59,8 +60,14 @@ public static class EndpointsDocument
             })
             .RequireAuthorization();
         // ?status=Expired&status=ExpiringSoon: only documents with one of these statuses, the most urgent first.
-        app.MapGet("/api/documents", async (ClaimsPrincipal currentUser, DocumentService documentService, [FromQuery] string[]? status, int page = 1, int pageSize = 10) =>
+        app.MapGet("/api/documents", async (ClaimsPrincipal currentUser, DocumentService documentService, [FromQuery] string[]? status, string? search, string? sort, int page = 1, int pageSize = 10) =>
             {
+                search = search?.Trim();
+                if (search?.Length > SearchMaxLength)
+                {
+                    return Results.BadRequest(ApiErrors.SearchTooLong);
+                }
+
                 if (page < 1)
                 {
                     return Results.BadRequest(ApiErrors.PageInvalid);
@@ -82,7 +89,13 @@ public static class EndpointsDocument
                     return Results.BadRequest(statusError);
                 }
 
-                var documents = await documentService.ListAsync(ownerId, page, pageSize, statuses);
+                var sortError = ValidateSort(sort, out var documentSort);
+                if (sortError is not null)
+                {
+                    return Results.BadRequest(sortError);
+                }
+
+                var documents = await documentService.ListAsync(ownerId, page, pageSize, statuses, search: search, sort: documentSort);
 
                 return Results.Ok(documents);
             })
@@ -292,6 +305,26 @@ public static class EndpointsDocument
             parsed.Add(documentStatus);
         }
 
+        return null;
+    }
+
+    // No value (or only spaces) keeps the default order. A value must be the name of a DocumentSort,
+    // in any case; only letters, so a number like "1" is not read as the enum value 1.
+    private static ErrorResponse? ValidateSort(string? value, out DocumentSort? sort)
+    {
+        sort = null;
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        var isName = value.All(char.IsLetter);
+        if (!isName || !Enum.TryParse<DocumentSort>(value, ignoreCase: true, out var parsed))
+        {
+            return ApiErrors.SortInvalid;
+        }
+
+        sort = parsed;
         return null;
     }
 
