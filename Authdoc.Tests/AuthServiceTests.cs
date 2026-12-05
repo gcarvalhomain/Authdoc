@@ -343,6 +343,55 @@ public class AuthServiceTests
         Assert.Equal(stampBefore, user.SecurityStamp);
     }
 
+    [Theory]
+    [InlineData("delete-confirm@gmail.com")]
+    [InlineData("  Delete-Confirm@Gmail.com ")]
+    public async Task ConfirmAccountDeletionAsync_UserWithoutPasswordAndSameEmail_ReturnsConfirmed(string typedEmail)
+    {
+        // Arrange
+        using var context = CreateContext();
+        var user = await AddUserWithoutPasswordAsync(context, "delete-confirm@gmail.com");
+        var service = CreateServiceWithJwt(context);
+
+        // Act
+        var result = await service.ConfirmAccountDeletionAsync(user.Id, new DeleteAccountRequest { Email = typedEmail });
+
+        // Assert
+        Assert.Equal(ConfirmAccountDeletionResult.Confirmed, result);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("someone-else@gmail.com")]
+    public async Task ConfirmAccountDeletionAsync_UserWithoutPasswordAndOtherEmail_ReturnsConfirmationEmailIncorrect(string? typedEmail)
+    {
+        // Arrange
+        using var context = CreateContext();
+        var user = await AddUserWithoutPasswordAsync(context, "delete-other-email@gmail.com");
+        var service = CreateServiceWithJwt(context);
+
+        // Act
+        var result = await service.ConfirmAccountDeletionAsync(user.Id, new DeleteAccountRequest { Email = typedEmail, Password = "senha123" });
+
+        // Assert
+        Assert.Equal(ConfirmAccountDeletionResult.ConfirmationEmailIncorrect, result);
+    }
+
+    [Fact]
+    public async Task ConfirmAccountDeletionAsync_UnknownUser_ReturnsUserNotFound()
+    {
+        // Arrange
+        using var context = CreateContext();
+        var service = CreateServiceWithJwt(context);
+
+        // Act
+        var result = await service.ConfirmAccountDeletionAsync(Guid.NewGuid(), new DeleteAccountRequest { Password = "senha123" });
+
+        // Assert
+        Assert.Equal(ConfirmAccountDeletionResult.UserNotFound, result);
+    }
+
     // A Microsoft-only account: it has no password.
     private static async Task<User> AddUserWithoutPasswordAsync(ManagerDbContext context, string email)
     {

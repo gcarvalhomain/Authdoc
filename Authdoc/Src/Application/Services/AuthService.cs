@@ -288,6 +288,41 @@ public class AuthService
         return ChangePasswordResult.Success;
     }
 
+    // Before an account is deleted, the person proves it is theirs, so a stolen access token alone cannot delete it.
+    // An account with a password needs the password. An account without one (a Microsoft account) has nothing
+    // secret to ask for here, so the person types the account email, which at least stops a click by mistake.
+    public async Task<ConfirmAccountDeletionResult> ConfirmAccountDeletionAsync(Guid userId, DeleteAccountRequest request)
+    {
+        var user = await _context.Users.FirstOrDefaultAsync(user => user.Id == userId);
+        if (user is null)
+        {
+            return ConfirmAccountDeletionResult.UserNotFound;
+        }
+
+        if (user.PasswordHash is null)
+        {
+            return EmailValidator.Normalize(request.Email) == user.Email
+                ? ConfirmAccountDeletionResult.Confirmed
+                : ConfirmAccountDeletionResult.ConfirmationEmailIncorrect;
+        }
+
+        if (string.IsNullOrEmpty(request.Password))
+        {
+            return ConfirmAccountDeletionResult.CurrentPasswordRequired;
+        }
+
+        // Same reason as in LoginAsync: a too long password cannot be right, so it is not hashed.
+        if (request.Password.Length > User.PasswordMaxLength)
+        {
+            return ConfirmAccountDeletionResult.CurrentPasswordIncorrect;
+        }
+
+        var result = _passwordHasher.VerifyHashedPassword(user, user.PasswordHash, request.Password);
+        return result == PasswordVerificationResult.Failed
+            ? ConfirmAccountDeletionResult.CurrentPasswordIncorrect
+            : ConfirmAccountDeletionResult.Confirmed;
+    }
+
     // Gives a password to an account that has none (a Microsoft account), as a second way to sign in.
     public async Task<SetPasswordResult> SetPasswordAsync(Guid userId, SetPasswordRequest request)
     {
@@ -375,6 +410,15 @@ public class AuthService
 
         return (new JwtSecurityTokenHandler().WriteToken(token), expiresAt);
     }
+}
+
+public enum ConfirmAccountDeletionResult
+{
+    Confirmed,
+    UserNotFound,
+    CurrentPasswordRequired,
+    CurrentPasswordIncorrect,
+    ConfirmationEmailIncorrect
 }
 
 public enum ChangePasswordResult

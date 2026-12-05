@@ -19,6 +19,7 @@ public static class ApiErrors
     public static readonly ErrorResponse NewPasswordSameAsCurrent = new() { Code = "NEW_PASSWORD_SAME_AS_CURRENT", Message = "New password must be different from the current password" };
     public static readonly ErrorResponse PasswordAlreadySet = new() { Code = "PASSWORD_ALREADY_SET", Message = "This account already has a password. Use change password instead" };
     public static readonly ErrorResponse PasswordNotSet = new() { Code = "PASSWORD_NOT_SET", Message = "This account has no password yet. Use set password instead" };
+    public static readonly ErrorResponse ConfirmationEmailIncorrect = new() { Code = "CONFIRMATION_EMAIL_INCORRECT", Message = "Type the email of your account to confirm" };
     public static readonly ErrorResponse MicrosoftResultInvalid = new() { Code = "MICROSOFT_RESULT_INVALID", Message = "This Microsoft sign-in is unknown, already used or expired. Sign in with Microsoft again" };
     public static readonly ErrorResponse RefreshTokenRequired = new() { Code = "REFRESH_TOKEN_REQUIRED", Message = "Refresh token is required" };
     public static readonly ErrorResponse PageInvalid = new() { Code = "PAGE_INVALID", Message = "Page must be 1 or greater" };

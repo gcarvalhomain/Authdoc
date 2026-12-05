@@ -7,6 +7,7 @@ using Authdoc.Responses;
 using Authdoc.Validators;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 
 namespace Authdoc.Endpoints;
 
@@ -171,6 +172,45 @@ public static class EndpointsAuth
                 return Results.Ok(user);
             })
             .RequireAuthorization();
+
+        // The user deletes their own account: the user, their documents and files, and every session.
+        // First the proof that the account is theirs, then the same delete that an admin uses.
+        app.MapDelete("/api/auth/me", async ([FromBody] DeleteAccountRequest request, ClaimsPrincipal currentUser, AuthService authService, UserService userService) =>
+            {
+                var currentUserId = currentUser.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+                if (!Guid.TryParse(currentUserId, out var userId))
+                {
+                    return Results.Json(ApiErrors.Unauthorized, statusCode: StatusCodes.Status401Unauthorized);
+                }
+
+                var confirmation = await authService.ConfirmAccountDeletionAsync(userId, request);
+                switch (confirmation)
+                {
+                    case ConfirmAccountDeletionResult.UserNotFound:
+                        return Results.NotFound(ApiErrors.UserNotFound);
+                    case ConfirmAccountDeletionResult.CurrentPasswordRequired:
+                        return Results.BadRequest(ApiErrors.CurrentPasswordRequired);
+                    case ConfirmAccountDeletionResult.CurrentPasswordIncorrect:
+                        return Results.BadRequest(ApiErrors.CurrentPasswordIncorrect);
+                    case ConfirmAccountDeletionResult.ConfirmationEmailIncorrect:
+                        return Results.BadRequest(ApiErrors.ConfirmationEmailIncorrect);
+                }
+
+                var result = await userService.DeleteAsync(userId);
+                if (result == DeleteUserResult.UserNotFound)
+                {
+                    return Results.NotFound(ApiErrors.UserNotFound);
+                }
+
+                if (result == DeleteUserResult.LastAdmin)
+                {
+                    return Results.Conflict(ApiErrors.LastAdmin);
+                }
+
+                return Results.NoContent();
+            })
+            .RequireAuthorization()
+            .RequireRateLimiting("login");
     }
 
     private static ErrorResponse? ValidateRegister(RegisterUserRequest request)
