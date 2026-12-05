@@ -113,6 +113,26 @@ public class UserEndpointsTests : IClassFixture<AuthdocApiFactory>
     }
 
     [Fact]
+    public async Task DeleteUser_WithDocumentFiles_Returns204AndDeletesTheFiles()
+    {
+        // Arrange
+        var adminClient = await _factory.CreateAdminClientAsync();
+        var (userClient, user) = await _factory.CreateUserClientAsync("delete-with-files@example.com");
+        var passport = await userClient.CreateDocumentAsync("Passport");
+        var license = await userClient.CreateDocumentAsync("Driver license");
+        var passportPath = await userClient.UploadFileAsync(user, passport);
+        var licensePath = await userClient.UploadFileAsync(user, license);
+
+        // Act
+        var response = await adminClient.DeleteAsync($"/api/users/{user.Id}");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Null(_factory.FileStorage.Find(passportPath));
+        Assert.Null(_factory.FileStorage.Find(licensePath));
+    }
+
+    [Fact]
     public async Task ChangeRole_WithInvalidRole_Returns400RoleInvalid()
     {
         // Arrange

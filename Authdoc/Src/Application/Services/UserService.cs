@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using Authdoc.Application.DTOs;
 using Authdoc.Data;
 using Authdoc.Models.Entities;
+using Authdoc.Storage;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 
@@ -12,10 +13,12 @@ namespace Authdoc.Application.Services;
 public class UserService
 {
     private readonly ManagerDbContext _context;
+    private readonly IFileStorage _fileStorage;
 
-    public UserService(ManagerDbContext context)
+    public UserService(ManagerDbContext context, IFileStorage fileStorage)
     {
         _context = context;
+        _fileStorage = fileStorage;
     }
 
     public async Task<UserResponse?> GetByIdAsync(Guid id)
@@ -130,19 +133,29 @@ public class UserService
         return (ChangeRoleResult.Success, UserResponse.From(user));
     }
 
-    public Task<DeleteUserResult> DeleteAsync(Guid id)
+    public async Task<DeleteUserResult> DeleteAsync(Guid id)
     {
-        return RunInExecutionStrategyAsync(() => DeleteOnceAsync(id));
+        var (result, filePaths) = await RunInExecutionStrategyAsync(() => DeleteOnceAsync(id));
+
+        // The database deletes the documents with the user (cascade), but not their files.
+        // They go after the database, as in DocumentService.DeleteAsync: a failure here leaves
+        // at most files that nobody can reach, never a user whose files are gone.
+        foreach (var path in filePaths)
+        {
+            await _fileStorage.DeleteAsync(path);
+        }
+
+        return result;
     }
 
-    private async Task<DeleteUserResult> DeleteOnceAsync(Guid id)
+    private async Task<(DeleteUserResult Result, IReadOnlyList<string> FilePaths)> DeleteOnceAsync(Guid id)
     {
         await using var transaction = await BeginTransactionIfRelationalAsync(); // Same reason as in ChangeRoleAsync.
         var user = await _context.Users.FirstOrDefaultAsync(user => user.Id == id);
 
         if (user is null)
         {
-            return DeleteUserResult.UserNotFound;
+            return (DeleteUserResult.UserNotFound, []);
         }
 
         if (user.Role == UserRole.Admin)
@@ -150,15 +163,19 @@ public class UserService
             var adminCount = await CountAdminsWithLockAsync();
             if (adminCount <= 1)
             {
-                return DeleteUserResult.LastAdmin;
+                return (DeleteUserResult.LastAdmin, []);
             }
         }
+
+        var documentsWithFile = await _context.Documents
+            .Where(document => document.OwnerId == id && document.FileName != null)
+            .ToListAsync();
 
         _context.Users.Remove(user);
         await _context.SaveChangesAsync();
         await CommitIfStartedAsync(transaction); // Same reason as in ChangeRoleAsync.
 
-        return DeleteUserResult.Deleted;
+        return (DeleteUserResult.Deleted, documentsWithFile.Select(DocumentService.FilePath).ToList());
     }
 
     // With EnableRetryOnFailure (Program.cs), EF Core refuses a transaction that we open ourselves,

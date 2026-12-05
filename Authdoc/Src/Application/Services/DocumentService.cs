@@ -44,7 +44,7 @@ public class DocumentService
     }
 
     // Where the file of a document lives in the storage. Never the name the user gave the file.
-    private static string FilePath(Document document)
+    internal static string FilePath(Document document)
     {
         return $"{document.OwnerId}/{document.Id}";
     }

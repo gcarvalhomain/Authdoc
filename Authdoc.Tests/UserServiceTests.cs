@@ -41,7 +41,7 @@ public class UserServiceTests
         var databaseName = Guid.NewGuid().ToString();
         var userId = await SeedUserAsync(databaseName, "get-microsoft@gmail.com", withMicrosoftLogin: true);
         using var context = CreateContext(databaseName);
-        var service = new UserService(context);
+        var service = new UserService(context, new InMemoryFileStorage());
 
         // Act
         var result = await service.GetByIdAsync(userId);
@@ -57,7 +57,7 @@ public class UserServiceTests
         var databaseName = Guid.NewGuid().ToString();
         var userId = await SeedUserAsync(databaseName, "get-no-microsoft@gmail.com", withMicrosoftLogin: false);
         using var context = CreateContext(databaseName);
-        var service = new UserService(context);
+        var service = new UserService(context, new InMemoryFileStorage());
 
         // Act
         var result = await service.GetByIdAsync(userId);
@@ -73,7 +73,7 @@ public class UserServiceTests
         var databaseName = Guid.NewGuid().ToString();
         await SeedUserAsync(databaseName, "list-microsoft@gmail.com", withMicrosoftLogin: true);
         using var context = CreateContext(databaseName);
-        var service = new UserService(context);
+        var service = new UserService(context, new InMemoryFileStorage());
 
         // Act
         var result = await service.ListAsync(page: 1, pageSize: 10);
@@ -89,7 +89,7 @@ public class UserServiceTests
         var databaseName = Guid.NewGuid().ToString();
         var userId = await SeedUserAsync(databaseName, "update-microsoft@gmail.com", withMicrosoftLogin: true);
         using var context = CreateContext(databaseName);
-        var service = new UserService(context);
+        var service = new UserService(context, new InMemoryFileStorage());
 
         // Act
         var (_, user) = await service.UpdateAsync(userId, new UpdateUserRequest { Name = "New name", Email = "update-microsoft@gmail.com" });
@@ -105,7 +105,7 @@ public class UserServiceTests
         using var context = CreateContext();
         context.Users.Add(new User { Name = "User", Email = "page-overflow@gmail.com" });
         await context.SaveChangesAsync();
-        var service = new UserService(context);
+        var service = new UserService(context, new InMemoryFileStorage());
 
         // Act
         // (page - 1) * pageSize does not fit in an int here.
@@ -125,7 +125,7 @@ public class UserServiceTests
         var user = new User { Name = "User", Email = "token-same-role@gmail.com" };
         context.Users.Add(user);
         await context.SaveChangesAsync();
-        var service = new UserService(context);
+        var service = new UserService(context, new InMemoryFileStorage());
 
         // Act
         var result = await service.IsTokenStillValidAsync(user.Id, "User", user.SecurityStamp.ToString());
@@ -145,7 +145,7 @@ public class UserServiceTests
         var oldStamp = user.SecurityStamp.ToString();
         user.SecurityStamp = Guid.NewGuid();
         await context.SaveChangesAsync();
-        var service = new UserService(context);
+        var service = new UserService(context, new InMemoryFileStorage());
 
         // Act
         var result = await service.IsTokenStillValidAsync(user.Id, "User", oldStamp);
@@ -162,7 +162,7 @@ public class UserServiceTests
         var user = new User { Name = "User", Email = "token-new-role@gmail.com" };
         context.Users.Add(user);
         await context.SaveChangesAsync();
-        var service = new UserService(context);
+        var service = new UserService(context, new InMemoryFileStorage());
 
         // Act
         var result = await service.IsTokenStillValidAsync(user.Id, "Admin", user.SecurityStamp.ToString());
@@ -176,7 +176,7 @@ public class UserServiceTests
     {
         // Arrange
         using var context = CreateContext();
-        var service = new UserService(context);
+        var service = new UserService(context, new InMemoryFileStorage());
 
         // Act
         var result = await service.IsTokenStillValidAsync(Guid.NewGuid(), "User", Guid.NewGuid().ToString());
@@ -190,7 +190,7 @@ public class UserServiceTests
     {
         // Arrange
         using var context = CreateContext();
-        var service = new UserService(context);
+        var service = new UserService(context, new InMemoryFileStorage());
 
         // Act
         var result = await service.DeleteAsync(Guid.NewGuid());
@@ -207,7 +207,7 @@ public class UserServiceTests
         var admin = new User { Name = "Admin", Email = "gabriel@outlook.com", Role = UserRole.Admin };
         context.Users.Add(admin);
         await context.SaveChangesAsync();
-        var service = new UserService(context);
+        var service = new UserService(context, new InMemoryFileStorage());
 
         // Act
         var result = await service.DeleteAsync(admin.Id);
@@ -225,7 +225,7 @@ public class UserServiceTests
         var user = new User { Name = "User", Email = "user@gmail.com" };
         context.Users.AddRange(admin, user);
         await context.SaveChangesAsync();
-        var service = new UserService(context);
+        var service = new UserService(context, new InMemoryFileStorage());
 
         // Act
         var result = await service.DeleteAsync(user.Id);
@@ -243,7 +243,7 @@ public class UserServiceTests
         var admin = new User { Name = "Admin", Email = "admin@gmail.com", Role = UserRole.Admin };
         context.Users.Add(admin);
         await context.SaveChangesAsync();
-        var service = new UserService(context);
+        var service = new UserService(context, new InMemoryFileStorage());
 
         // Act
         var (result, updatedUser) = await service.ChangeRoleAsync(admin.Id, UserRole.User);
@@ -263,7 +263,7 @@ public class UserServiceTests
         var user = new User { Name = "User", Email = "user@gmail.com" };
         context.Users.AddRange(admin, user);
         await context.SaveChangesAsync();
-        var service = new UserService(context);
+        var service = new UserService(context, new InMemoryFileStorage());
 
         // Act
         var (result, updatedUser) = await service.ChangeRoleAsync(user.Id, UserRole.Admin);
@@ -283,7 +283,7 @@ public class UserServiceTests
         var user = new User { Name = "User", Email = "same-role@gmail.com" };
         context.Users.Add(user);
         await context.SaveChangesAsync();
-        var service = new UserService(context);
+        var service = new UserService(context, new InMemoryFileStorage());
 
         // Act
         var (result, updatedUser) = await service.ChangeRoleAsync(user.Id, UserRole.User);
@@ -301,7 +301,7 @@ public class UserServiceTests
         var user = new User { Name = "Old Name", Email = "old-email@gmail.com" };
         context.Users.Add(user);
         await context.SaveChangesAsync();
-        var service = new UserService(context);
+        var service = new UserService(context, new InMemoryFileStorage());
 
         // Act
         var (result, updatedUser) = await service.UpdateAsync(user.Id,
@@ -319,7 +319,7 @@ public class UserServiceTests
     {
         // Arrange
         using var context = CreateContext();
-        var service = new UserService(context);
+        var service = new UserService(context, new InMemoryFileStorage());
 
         // Act
         var (result, updatedUser) = await service.UpdateAsync(Guid.NewGuid(),
