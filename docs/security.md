@@ -74,8 +74,9 @@ The `Admin` role manages accounts, but it gives no access to other users' docume
 | The Microsoft client secret expires (at most 2 years) | Sign in with Microsoft stops until a new secret is set; password sign-in keeps working | A reminder before the expiry date, or a federated credential instead of a secret |
 | A work account whose tenant does not prove the email domain cannot use Microsoft | `xms_edov` missing or false answers `#error=email_not_verified` | Email and password sign-up |
 | A Microsoft-only account depends on its Microsoft account | If the person loses it (for example a work account after leaving the company), they cannot sign in | Set a password on the account page as a second way in |
+| A Microsoft-only account confirms its deletion with its email | The email is not a secret, so a stolen access token of such an account could delete it (a password account needs the password) | Ask for a new Microsoft sign-in right before the deletion |
 | Tests use an in-memory database | The unique email index and the locks are not tested by a real database | Tests with a real SQL Server (for example Testcontainers) |
 
 ## Personal data
 
-Authdoc is a portfolio project with no public environment, and it must not receive real documents from other people. Real use would need encryption at rest, a retention policy and deletion on request, as the GDPR (LGPD in Brazil) asks for personal data.
+Authdoc is a portfolio project with no public environment, and it must not receive real documents from other people. Each user can delete their own account (`DELETE /api/auth/me`), which removes their data, documents and files at once. Real use would still need encryption at rest and a retention policy, as the GDPR (LGPD in Brazil) asks for personal data.

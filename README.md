@@ -17,6 +17,7 @@ It is a portfolio project, built to practice a complete and secure backend, a fr
 - Public sign-up, sign-in and sign-out, with JWT access tokens and refresh tokens (rotation and revocation)
 - Sign in with Microsoft (personal, work or school accounts). It connects to an existing account only after its password is confirmed once, and an account made with Microsoft can set a password as a second way in
 - Password change that ends every session of the user at once
+- Delete your own account, with every document, file and session, after confirming the password
 - Two roles: `User` and `Admin`. Admins list, edit, delete and promote users, and the last admin is always protected
 - Rate limiting on sign-up, sign-in, password change, refresh and logout
 
@@ -119,7 +120,7 @@ The first admin is `admin@system.com`, with the password from step 1. [Developme
 
 | Area | Routes | Access |
 |---|---|---|
-| Auth | `POST /api/auth/register`, `login`, `refresh`, `logout`; `GET /api/auth/me`; `PUT /api/auth/password`; `POST /api/auth/password/set` | Public, except `me` and the two `password` routes |
+| Auth | `POST /api/auth/register`, `login`, `refresh`, `logout`; `GET`, `DELETE /api/auth/me`; `PUT /api/auth/password`; `POST /api/auth/password/set` | Public, except `me` and the two `password` routes |
 | Sign in with Microsoft | `GET /api/auth/microsoft/start`, `callback`; `POST /api/auth/microsoft/exchange`, `link` | Public (the browser that started the sign-in) |
 | Users | `GET`, `PUT`, `DELETE /api/users/{id}`, `GET /api/users`, `PATCH /api/users/{id}/role` | Admin |
 | Documents | `POST`, `GET /api/documents`, `GET /api/documents/summary`, `GET`, `PUT`, `DELETE /api/documents/{id}` | Signed-in user, own documents only |

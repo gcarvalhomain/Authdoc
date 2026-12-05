@@ -54,6 +54,7 @@ The initial admin signs in the same way, with `admin@system.com` and the passwor
 | `GET` | `/api/auth/me` | Authenticated | Returns the current user, read from the database |
 | `PUT` | `/api/auth/password` | Authenticated | Changes the user's own password and ends every session of the user |
 | `POST` | `/api/auth/password/set` | Authenticated | Gives a first password to an account that has none (a Microsoft account): `{ "newPassword", "confirmationPassword" }`, `204` |
+| `DELETE` | `/api/auth/me` | Authenticated | Deletes the user's own account, with their documents, files and sessions: `{ "password" }`, or `{ "email" }` for an account without a password, `204` (see [Deleting your own account](#deleting-your-own-account)) |
 | `GET` | `/api/auth/microsoft/start` | Public | Starts Sign in with Microsoft and redirects to Microsoft (see [Sign in with Microsoft](#sign-in-with-microsoft)) |
 | `GET` | `/api/auth/microsoft/callback` | Public | Microsoft comes back here; it always redirects to `/sign-in/microsoft#result=...` or `#error=...` |
 | `POST` | `/api/auth/microsoft/exchange` | Public | Trades the one-time result for a session: `{ "result": "..." }` |
@@ -67,7 +68,7 @@ The initial admin signs in the same way, with `admin@system.com` and the passwor
 | `GET` | `/api/users/{id}` | Admin | Returns one user |
 | `PUT` | `/api/users/{id}` | Admin | Updates name and email |
 | `PATCH` | `/api/users/{id}/role` | Admin | Changes the role: `{ "role": "Admin" }` or `{ "role": "User" }` |
-| `DELETE` | `/api/users/{id}` | Admin | Deletes a user and their documents |
+| `DELETE` | `/api/users/{id}` | Admin | Deletes a user, their documents and the documents' files |
 
 ### Documents
 
@@ -172,6 +173,15 @@ curl -X PUT http://localhost:5297/api/documents/<id>/file \
 - An account created by Sign in with Microsoft has no password. The password sign-in answers it like a wrong password (`401 INVALID_CREDENTIALS`, after the same hashing time), and a password change answers `400 PASSWORD_NOT_SET`. `POST /api/auth/password/set` gives it a first password, with the sign-up rules, as a second way in (`400 PASSWORD_ALREADY_SET` when it already has one).
 - Every user in an answer has `hasPassword` and `microsoftConnected`, so a client can show "Set a password" or "Change password".
 
+### Deleting your own account
+
+- `DELETE /api/auth/me` deletes the user, every document, every file in the storage and every session. Every token of the user stops working at once (`401`), and the email is free for a new sign-up.
+- The person must prove that the account is theirs, so a stolen access token alone cannot delete it:
+  - an account with a password sends the password: `400 CURRENT_PASSWORD_REQUIRED` without it, `400 CURRENT_PASSWORD_INCORRECT` when it is wrong (the email alone is not accepted);
+  - an account without a password (a Microsoft account) sends its own email, trimmed and lowercased like any email: `400 CONFIRMATION_EMAIL_INCORRECT` when it is missing or different.
+- The last admin cannot delete their account (`409 LAST_ADMIN`).
+- An admin deletes other users with `DELETE /api/users/{id}`, which also deletes their files. The files go after the database: a storage failure can leave a file that nobody can reach, never a user without their files.
+
 ### Sessions
 
 - The JWT lives for 15 minutes. The refresh token lives for 7 days, works only once (each use returns a new one) and is stored only as a SHA-256 hash.
@@ -255,7 +265,7 @@ Rules:
 
 ### Limits
 
-- Sign-up, sign-in, password change, setting a password and the Microsoft `start`, `exchange` and `link`: 5 requests per minute per IP. Refresh and logout: 30. Above that, the answer is `429`.
+- Sign-up, sign-in, password change, setting a password, deleting your own account and the Microsoft `start`, `exchange` and `link`: 5 requests per minute per IP. Refresh and logout: 30. Above that, the answer is `429`.
 - File upload: one file of at most 10 MB per request.
 
 ## Error format
@@ -268,7 +278,7 @@ Every error answer has the same shape, with a stable `code` for the client and a
 
 | Status | Codes |
 |---|---|
-| `400` | `INVALID_REQUEST`, `NAME_REQUIRED`, `NAME_TOO_LONG`, `EMAIL_REQUIRED`, `EMAIL_INVALID`, `PASSWORD_REQUIRED`, `PASSWORD_TOO_SHORT`, `PASSWORD_TOO_LONG`, `PASSWORDS_DO_NOT_MATCH`, `ROLE_INVALID`, `CANNOT_CHANGE_OWN_ROLE`, `CANNOT_DELETE_OWN_USER`, `CURRENT_PASSWORD_REQUIRED`, `CURRENT_PASSWORD_INCORRECT`, `NEW_PASSWORD_SAME_AS_CURRENT`, `PASSWORD_ALREADY_SET`, `PASSWORD_NOT_SET`, `MICROSOFT_RESULT_INVALID`, `REFRESH_TOKEN_REQUIRED`, `PAGE_INVALID`, `PAGE_SIZE_INVALID`, `STATUS_INVALID`, `COUNTRY_REQUIRED`, `COUNTRY_INVALID`, `TYPE_REQUIRED`, `TYPE_INVALID`, `NUMBER_REQUIRED`, `NUMBER_TOO_LONG`, `NUMBER_INVALID`, `DESCRIPTION_TOO_LONG`, `ISSUED_AT_REQUIRED`, `ISSUED_AT_IN_FUTURE`, `EXPIRES_AT_BEFORE_ISSUED_AT`, `FILE_REQUIRED`, `FILE_TOO_LARGE`, `FILE_TYPE_INVALID` |
+| `400` | `INVALID_REQUEST`, `NAME_REQUIRED`, `NAME_TOO_LONG`, `EMAIL_REQUIRED`, `EMAIL_INVALID`, `PASSWORD_REQUIRED`, `PASSWORD_TOO_SHORT`, `PASSWORD_TOO_LONG`, `PASSWORDS_DO_NOT_MATCH`, `ROLE_INVALID`, `CANNOT_CHANGE_OWN_ROLE`, `CANNOT_DELETE_OWN_USER`, `CURRENT_PASSWORD_REQUIRED`, `CURRENT_PASSWORD_INCORRECT`, `NEW_PASSWORD_SAME_AS_CURRENT`, `PASSWORD_ALREADY_SET`, `PASSWORD_NOT_SET`, `CONFIRMATION_EMAIL_INCORRECT`, `MICROSOFT_RESULT_INVALID`, `REFRESH_TOKEN_REQUIRED`, `PAGE_INVALID`, `PAGE_SIZE_INVALID`, `STATUS_INVALID`, `COUNTRY_REQUIRED`, `COUNTRY_INVALID`, `TYPE_REQUIRED`, `TYPE_INVALID`, `NUMBER_REQUIRED`, `NUMBER_TOO_LONG`, `NUMBER_INVALID`, `DESCRIPTION_TOO_LONG`, `ISSUED_AT_REQUIRED`, `ISSUED_AT_IN_FUTURE`, `EXPIRES_AT_BEFORE_ISSUED_AT`, `FILE_REQUIRED`, `FILE_TOO_LARGE`, `FILE_TYPE_INVALID` |
 | `401` | `INVALID_CREDENTIALS`, `INVALID_REFRESH_TOKEN`, `UNAUTHORIZED` |
 | `403` | `FORBIDDEN` |
 | `404` | `USER_NOT_FOUND`, `DOCUMENT_NOT_FOUND`, `FILE_NOT_FOUND` |
