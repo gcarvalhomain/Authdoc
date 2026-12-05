@@ -106,7 +106,7 @@ The session code is in `frontend/src/api/session.ts` (the tokens) and `frontend/
 
 | Part | Where it lives | Why |
 |---|---|---|
-| Access token (JWT) | Only in memory | It lives for one hour, so losing it on a reload is fine |
+| Access token (JWT) | Only in memory | It lives for 15 minutes, so losing it on a reload is fine |
 | Refresh token | `localStorage` | After a reload, the app exchanges it for new tokens, so the user stays signed in |
 | Signed-in user | `AuthContext` (React Context) | Every page reads it with `useAuth()` |
 

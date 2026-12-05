@@ -84,6 +84,22 @@ public class AuthEndpointsTests : IClassFixture<AuthdocApiFactory>
     }
 
     [Fact]
+    public async Task Login_WithValidCredentials_ReturnsTokenThatExpiresIn15Minutes()
+    {
+        // Arrange
+        var client = _factory.CreateClient();
+        var before = DateTime.UtcNow;
+
+        // Act
+        var login = await client.LoginAsync(AuthdocApiFactory.AdminEmail, AuthdocApiFactory.AdminPassword);
+
+        // Assert
+        // A short token limits how long a stolen token works; the web app renews it on its own.
+        var lifetime = login.ExpiresAt - before;
+        Assert.InRange(lifetime, TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(15) + TimeSpan.FromSeconds(30));
+    }
+
+    [Fact]
     public async Task Login_WithWrongPassword_Returns401InvalidCredentials()
     {
         // Arrange

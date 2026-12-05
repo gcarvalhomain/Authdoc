@@ -139,6 +139,12 @@ builder.Services.AddRateLimiter(options =>
     };
 });
 
+// The browser uses only HTTPS for this site for one year after a visit.
+builder.Services.AddHsts(options => options.MaxAge = TimeSpan.FromDays(365));
+
+// Compression is on for HTTPS too (it is off by default), but only the web app files use it.
+builder.Services.AddResponseCompression(options => options.EnableForHttps = true);
+
 var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())
@@ -155,6 +161,12 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
     app.MapScalarApiReference();
 }
+else
+{
+    // Not in development, where the API runs on http://localhost.
+    app.UseHsts();
+}
+app.UseSecurityHeaders();
 app.UseExceptionHandler();
 app.UseHttpsRedirection();
 
@@ -174,6 +186,13 @@ var frontendFiles = new StaticFileOptions
                 : "no-cache";
     }
 };
+
+// The web app files (JavaScript, CSS, index.html) are compressed, which makes them several times smaller.
+// /api responses are not: they can carry tokens and personal data, and compressing a secret
+// over HTTPS opens the door to the BREACH attack. They are small JSON anyway.
+app.UseWhen(
+    context => !context.Request.Path.StartsWithSegments("/api"),
+    frontend => frontend.UseResponseCompression());
 app.UseStaticFiles(frontendFiles);
 
 app.UseAuthentication();

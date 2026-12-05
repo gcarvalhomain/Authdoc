@@ -15,7 +15,7 @@ The settings that are not secret are in `Authdoc/appsettings.json`:
 |---|---|---|
 | `ConnectionStrings:DefaultConnection` | `localhost\SQLEXPRESS`, database `Authdoc` | The SQL Server database |
 | `Jwt:Issuer` / `Jwt:Audience` | `Authdoc` / `Users` | Checked in every token |
-| `Jwt:ExpirationInMinutes` | `60` | Lifetime of the access token |
+| `Jwt:ExpirationInMinutes` | `15` | Lifetime of the access token |
 | `Jwt:RefreshTokenExpirationInDays` | `7` | Lifetime of the refresh token |
 | `Jwt:RefreshTokenReuseGraceSeconds` | `10` | A used refresh token that comes back within this time only gets `401`, without the reuse alarm |
 | `RateLimiting:LoginPermitLimit` | `5` | Sign-in and password change, per minute per IP |

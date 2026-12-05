@@ -52,13 +52,19 @@ The `Admin` role manages accounts, but it gives no access to other users' docume
 - **Rate limiting** on sign-up, sign-in, password change and set, the Microsoft start, exchange and link, refresh and logout (see [API reference](api.md#limits)). Behind the Azure proxy it counts each real client IP (see [Development](development.md#client-ip-behind-the-azure-proxy)).
 - **Secrets outside the repository:** User Secrets in development, environment variables elsewhere (see [Development](development.md#configuration)).
 - **No internal details in errors:** an unexpected exception is logged in one place and answers `500 INTERNAL_ERROR`.
+- **Security headers on every response**, from the API and from the web app files:
+  - `X-Content-Type-Options: nosniff`: the browser uses the `Content-Type` the server sends and never guesses it from the bytes.
+  - `Referrer-Policy: no-referrer`: the site's addresses, which hold document ids, are never sent to other sites.
+  - `Content-Security-Policy: frame-ancestors 'none'` and `X-Frame-Options: DENY`: no other site can show Authdoc inside a frame (clickjacking).
+  - `Strict-Transport-Security: max-age=31536000` (HSTS), outside development: after one visit the browser uses only HTTPS for a year.
+- **Compression only for the web app files.** JavaScript, CSS and `index.html` are compressed (Brotli or gzip). `/api` responses are not: they carry tokens and personal data, and compressing a secret together with text the attacker controls lets an attacker guess it from the response size (the BREACH attack).
 - **Frontend:** the access token lives only in memory, and the page loads no fonts, scripts or styles from other servers.
 
 ## Known limitations
 
 | Limitation | Impact | Possible solution |
 |---|---|---|
-| A logout does not end the current JWT | The access token of that device keeps working for up to 60 minutes (its refresh token is already revoked) | A shorter token lifetime, or a list of revoked token ids |
+| A logout does not end the current JWT | The access token of that device keeps working for up to 15 minutes (its refresh token is already revoked) | A list of revoked token ids |
 | The reuse grace period is a small blind spot | If the real user sends a stolen token within 10 seconds after the attacker used it, the alarm does not fire | A shorter `Jwt:RefreshTokenReuseGraceSeconds` (0 turns the grace period off) |
 | The refresh token is in `localStorage` | An XSS bug could read it | An `httpOnly` cookie set by the API |
 | Rate limiting is in memory | It resets on restart and is not shared between instances | A shared store (for example Redis) when the API runs on more than one instance |

@@ -138,6 +138,7 @@ The full list of routes, rules and error codes is in the [API reference](docs/ap
 - Refresh tokens are stored only as hashes and work only once, even with two requests at the same time. A used token that comes back ends every session of the user, because it means someone has a copy.
 - Sign in with Microsoft runs on the server (authorization code with PKCE and a client secret) and checks the signature, issuer, audience and nonce of the ID token. The account is tied to the Microsoft tenant and object id, never to the email alone, and an email that Microsoft did not verify never opens an existing account.
 - Every document query filters by the user id from the token, never from the request.
+- Every response has security headers (`nosniff`, `no-referrer`, no framing, HSTS), and access tokens live 15 minutes.
 - Secrets live in User Secrets or environment variables, never in the repository.
 
 The details and the known limitations are in [Security](docs/security.md).
