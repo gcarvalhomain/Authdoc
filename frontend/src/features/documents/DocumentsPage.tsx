@@ -32,18 +32,12 @@ import {
   describeDocument,
   formatFileSize,
   readMessage,
+  readPage,
   statusBadge,
   type DocumentFormState,
   type DocumentsListState,
 } from './documentHelpers.ts'
 import './DocumentsPage.css'
-
-// Reads the page number from the address (?page=2).
-// A missing or wrong value ("abc", "0", "-1", "2.5") means page 1.
-function readPage(value: string | null): number {
-  const page = Number(value)
-  return Number.isInteger(page) && page >= 1 ? page : 1
-}
 
 // Formats a date without a time, like "2026-11-15" (DateOnly in C#).
 // JavaScript reads that text as midnight in UTC. Shown in the local time zone,

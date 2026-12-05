@@ -216,6 +216,13 @@ export function formatFileSize(bytes: number): string {
 export const attentionFilter = 'attention'
 export const attentionListPath = `/documents?filter=${attentionFilter}`
 
+// Reads the page number from the address (?page=2).
+// A missing or wrong value ("abc", "0", "-1", "2.5") means page 1.
+export function readPage(value: string | null): number {
+  const page = Number(value)
+  return Number.isInteger(page) && page >= 1 ? page : 1
+}
+
 // What the list sends to the form: the address of the list page to go back to.
 export type DocumentFormState = { returnTo: string }
 
