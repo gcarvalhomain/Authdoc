@@ -19,7 +19,10 @@ The app opens at `http://localhost:5173`.
 | `npm run dev` | Development server with hot reload |
 | `npm run build` | Checks the types and builds the production files into `frontend/dist/` |
 | `npm run lint` | Runs the linter (oxlint) |
+| `npm test` | Runs the unit tests once (Vitest) |
 | `npm run preview` | Serves the production build locally |
+
+The unit tests sit next to the code they test, as `*.test.ts` (for example `features/documents/documentHelpers.test.ts`). They cover the pure functions: the code that turns values into other values, with no page, no network and no browser, so they run in Node in under a second.
 
 ## Pages
 

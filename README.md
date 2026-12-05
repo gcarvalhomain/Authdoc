@@ -40,7 +40,7 @@ It is a portfolio project, built to practice a complete and secure backend, a fr
 | Data | Entity Framework Core 10 + SQL Server (code-first migrations) |
 | Security | JWT Bearer, PBKDF2 password hashing (ASP.NET Core Identity) |
 | Docs | OpenAPI + [Scalar](https://scalar.com) |
-| Tests | xUnit, `WebApplicationFactory`, EF Core InMemory |
+| Tests | xUnit, `WebApplicationFactory`, EF Core InMemory; Vitest for the frontend |
 | Frontend | React 19, TypeScript, Vite, React Router |
 | CI/CD | Azure Pipelines, Azure App Service |
 
