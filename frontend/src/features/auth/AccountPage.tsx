@@ -101,6 +101,20 @@ function AccountPage() {
           )}
         </p>
       )}
+
+      {/* Kept apart and in red, so nobody takes it for a normal action. The link only
+          opens the delete page, which asks for the password or the email first. */}
+      {user && (
+        <section className="account-danger" aria-labelledby="delete-account-heading">
+          <h2 id="delete-account-heading">Delete account</h2>
+          <p>
+            Deletes your account, all your documents and their files. It cannot be undone.
+          </p>
+          <Link className="button button-danger" to="/account/delete">
+            Delete account
+          </Link>
+        </section>
+      )}
     </PageLayout>
   )
 }
