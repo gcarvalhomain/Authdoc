@@ -3,6 +3,7 @@ using Authdoc.Data;
 using Authdoc.Models;
 using Authdoc.Models.Entities;
 using Authdoc.Storage;
+using Authdoc.Validators;
 using Microsoft.EntityFrameworkCore;
 
 namespace Authdoc.Application.Services;
@@ -76,12 +77,14 @@ public class DocumentService
     // statuses: when given, only documents with one of these statuses, the earliest expiry date
     // first (no expiry date last). Without it, all the documents, the oldest first.
     // today: the date of the rule; tests pass a fixed one, the API uses today in UTC.
+    // search: when given, only documents whose name, number or description contains it (see WithSearch).
     public async Task<PagedResponse<DocumentResponse>> ListAsync(
         Guid ownerId,
         int page,
         int pageSize,
         IReadOnlyCollection<DocumentStatus>? statuses = null,
-        DateOnly? today = null)
+        DateOnly? today = null,
+        string? search = null)
     {
         var ownerDocuments = _context.Documents.Where(document => document.OwnerId == ownerId);
         var isFiltered = statuses is { Count: > 0 };
@@ -89,6 +92,11 @@ public class DocumentService
         if (isFiltered)
         {
             ownerDocuments = WithStatus(ownerDocuments, statuses!, today ?? TodayInUtc());
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            ownerDocuments = WithSearch(ownerDocuments, search.Trim());
         }
 
         var totalCount = await ownerDocuments.CountAsync();
@@ -178,6 +186,23 @@ public class DocumentService
             (wantsValid && (document.ExpiresAt == null || document.ExpiresAt > limit)) ||
             (wantsExpiringSoon && document.ExpiresAt >= today && document.ExpiresAt <= limit) ||
             (wantsExpired && document.ExpiresAt < today));
+    }
+
+    // Name, number or description containing the text, ignoring case. The number also matches
+    // the text without separators, because numbers are saved without them: "123.456.789-09"
+    // finds "12345678909". A text made only of separators skips that part, or it would match every number.
+    // ToLower on both sides keeps the search case-insensitive in every database (SQL Server already is).
+    private static IQueryable<Document> WithSearch(IQueryable<Document> documents, string search)
+    {
+        var text = search.ToLowerInvariant();
+        var number = DocumentNumber.RemoveSeparators(search);
+        var hasNumber = number.Length > 0;
+
+        return documents.Where(document =>
+            document.Name.ToLower().Contains(text) ||
+            document.Number.ToLower().Contains(text) ||
+            (hasNumber && document.Number.Contains(number)) ||
+            (document.Description != null && document.Description.ToLower().Contains(text)));
     }
 
     public async Task<DocumentResponse?> GetByIdAsync(Guid ownerId, Guid id)
