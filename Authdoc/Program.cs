@@ -139,6 +139,9 @@ builder.Services.AddRateLimiter(options =>
     };
 });
 
+// The browser uses only HTTPS for this site for one year after a visit.
+builder.Services.AddHsts(options => options.MaxAge = TimeSpan.FromDays(365));
+
 var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())
@@ -155,6 +158,12 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
     app.MapScalarApiReference();
 }
+else
+{
+    // Not in development, where the API runs on http://localhost.
+    app.UseHsts();
+}
+app.UseSecurityHeaders();
 app.UseExceptionHandler();
 app.UseHttpsRedirection();
 
