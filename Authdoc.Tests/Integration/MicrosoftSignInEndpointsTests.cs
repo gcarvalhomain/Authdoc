@@ -182,6 +182,22 @@ public class MicrosoftSignInEndpointsTests : IClassFixture<AuthdocApiFactory>
         var session = await link.Content.ReadFromJsonAsync<LoginResponse>();
         Assert.True(session!.User.MicrosoftConnected);
         Assert.True(session.User.HasPassword);
+        link.AssertRefreshCookie(session.RefreshToken);
+    }
+
+    [Fact]
+    public async Task FullFlow_NewIdentity_SetsTheRefreshTokenCookie()
+    {
+        // Arrange
+        var target = await SignInAtMicrosoftAsync(PersonalIdentity("endpoint-cookie@outlook.com", "endpoint-object-cookie"));
+
+        // Act
+        var response = await _client.PostAsJsonAsync("/api/auth/microsoft/exchange", new { result = ResultOf(target) });
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var session = await response.Content.ReadFromJsonAsync<LoginResponse>();
+        response.AssertRefreshCookie(session!.RefreshToken);
     }
 
     [Fact]

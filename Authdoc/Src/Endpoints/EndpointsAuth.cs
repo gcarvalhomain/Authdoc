@@ -1,5 +1,6 @@
 using System;
 using System.Security.Claims;
+using System.Text.Json;
 using Authdoc.Application.DTOs;
 using Authdoc.Application.Services;
 using Authdoc.Models.Entities;
@@ -34,7 +35,7 @@ public static class EndpointsAuth
                 return Results.Created($"/api/users/{user.Id}", user);
             })
             .RequireRateLimiting("register");
-        app.MapPost("/api/auth/login", async (LoginRequest request, AuthService authService) =>
+        app.MapPost("/api/auth/login", async (LoginRequest request, HttpContext httpContext, IHostEnvironment environment, AuthService authService) =>
         {
             request.Email = EmailValidator.Normalize(request.Email);
 
@@ -50,11 +51,12 @@ public static class EndpointsAuth
                 return Results.Json(ApiErrors.InvalidCredentials, statusCode: StatusCodes.Status401Unauthorized);
             }
 
+            RefreshTokenCookie.Append(httpContext, environment, loginResponse);
             return Results.Ok(loginResponse);
         })
         .RequireRateLimiting("login");
 
-        app.MapPut("/api/auth/password", async (ChangePasswordRequest request, ClaimsPrincipal currentUser, AuthService authService) =>
+        app.MapPut("/api/auth/password", async (ChangePasswordRequest request, ClaimsPrincipal currentUser, HttpContext httpContext, IHostEnvironment environment, AuthService authService) =>
             {
                 var validationError = ValidateChangePassword(request);
                 if (validationError is not null)
@@ -84,6 +86,8 @@ public static class EndpointsAuth
                     return Results.BadRequest(ApiErrors.PasswordNotSet);
                 }
 
+                // Every session ended, this one too, so the cookie holds a dead token.
+                RefreshTokenCookie.Delete(httpContext, environment);
                 return Results.NoContent();
             })
             .RequireAuthorization()
@@ -120,19 +124,25 @@ public static class EndpointsAuth
             .RequireAuthorization()
             .RequireRateLimiting("login");
 
-        app.MapPost("/api/auth/refresh", async (RefreshTokenRequest request, AuthService authService) =>
+        // The refresh token comes from the cookie, or from the body for a client without cookies.
+        // The cookie wins: another tab may still send an older token in the body, and the cookie always has the newest.
+        app.MapPost("/api/auth/refresh", async (HttpContext httpContext, IHostEnvironment environment, AuthService authService) =>
         {
-            if (string.IsNullOrWhiteSpace(request.RefreshToken))
+            var refreshToken = RefreshTokenCookie.Read(httpContext) ?? await ReadBodyRefreshTokenAsync(httpContext.Request);
+            if (string.IsNullOrWhiteSpace(refreshToken))
             {
                 return Results.BadRequest(ApiErrors.RefreshTokenRequired);
             }
 
-            var loginResponse = await authService.RefreshAsync(request.RefreshToken);
+            var loginResponse = await authService.RefreshAsync(refreshToken);
             if (loginResponse is null)
             {
+                // The token is dead (unknown, used, expired or revoked): the browser can drop the cookie.
+                RefreshTokenCookie.Delete(httpContext, environment);
                 return Results.Json(ApiErrors.InvalidRefreshToken, statusCode: StatusCodes.Status401Unauthorized);
             }
 
+            RefreshTokenCookie.Append(httpContext, environment, loginResponse);
             return Results.Ok(loginResponse);
         })
         .RequireRateLimiting("refresh");
@@ -140,14 +150,16 @@ public static class EndpointsAuth
         // Public, like refresh: the access token may be expired when the user signs out,
         // and the refresh token is the proof of the session. The answer is always 204,
         // so it does not tell whether a token exists.
-        app.MapPost("/api/auth/logout", async (RefreshTokenRequest request, AuthService authService) =>
+        app.MapPost("/api/auth/logout", async (HttpContext httpContext, IHostEnvironment environment, AuthService authService) =>
         {
-            if (string.IsNullOrWhiteSpace(request.RefreshToken))
+            var refreshToken = RefreshTokenCookie.Read(httpContext) ?? await ReadBodyRefreshTokenAsync(httpContext.Request);
+            if (string.IsNullOrWhiteSpace(refreshToken))
             {
                 return Results.BadRequest(ApiErrors.RefreshTokenRequired);
             }
 
-            await authService.LogoutAsync(request.RefreshToken);
+            await authService.LogoutAsync(refreshToken);
+            RefreshTokenCookie.Delete(httpContext, environment);
             return Results.NoContent();
         })
         .RequireRateLimiting("refresh");
@@ -216,6 +228,27 @@ public static class EndpointsAuth
         }
 
         return null;
+    }
+
+    // The body is optional on refresh and logout, so it is read here and not bound as a parameter:
+    // a body parameter would make the route accept only JSON, and the web app sends no body at all.
+    // An unreadable JSON body is a bad request, as on every other route (GlobalExceptionHandler).
+    private static async Task<string?> ReadBodyRefreshTokenAsync(HttpRequest request)
+    {
+        if (!request.HasJsonContentType())
+        {
+            return null;
+        }
+
+        try
+        {
+            var body = await request.ReadFromJsonAsync<RefreshTokenRequest>();
+            return body?.RefreshToken;
+        }
+        catch (JsonException exception)
+        {
+            throw new BadHttpRequestException("The body is not valid JSON.", exception);
+        }
     }
 
     private static ErrorResponse? ValidateChangePassword(ChangePasswordRequest request)

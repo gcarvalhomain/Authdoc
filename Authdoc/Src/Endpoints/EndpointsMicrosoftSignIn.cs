@@ -64,7 +64,7 @@ public static class EndpointsMicrosoftSignIn
 
                 return exchange.Status switch
                 {
-                    MicrosoftExchangeStatus.SignedIn => Results.Ok(exchange.Session),
+                    MicrosoftExchangeStatus.SignedIn => SignedIn(httpContext, environment, exchange.Session!),
                     MicrosoftExchangeStatus.LinkRequired => Results.Conflict(AccountLinkRequiredResponse.From(exchange.Email!)),
                     MicrosoftExchangeStatus.AlreadyLinked => Results.Conflict(ApiErrors.MicrosoftAlreadyLinked),
                     _ => Results.BadRequest(ApiErrors.MicrosoftResultInvalid)
@@ -92,13 +92,20 @@ public static class EndpointsMicrosoftSignIn
 
                 return link.Status switch
                 {
-                    MicrosoftLinkStatus.SignedIn => Results.Ok(link.Session),
+                    MicrosoftLinkStatus.SignedIn => SignedIn(httpContext, environment, link.Session!),
                     MicrosoftLinkStatus.InvalidCredentials => Results.Json(ApiErrors.InvalidCredentials, statusCode: StatusCodes.Status401Unauthorized),
                     MicrosoftLinkStatus.AlreadyLinked => Results.Conflict(ApiErrors.MicrosoftAlreadyLinked),
                     _ => Results.BadRequest(ApiErrors.MicrosoftResultInvalid)
                 };
             })
             .RequireRateLimiting("login");
+    }
+
+    // A new session: its refresh token also goes to the cookie, as on a password sign-in.
+    private static IResult SignedIn(HttpContext httpContext, IHostEnvironment environment, LoginResponse session)
+    {
+        RefreshTokenCookie.Append(httpContext, environment, session);
+        return Results.Ok(session);
     }
 
     private static string? ReadBrowserCookie(HttpContext httpContext)
