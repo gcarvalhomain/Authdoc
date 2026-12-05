@@ -4,7 +4,7 @@ import type { LoginResponse } from './types.ts'
 // Where the tokens of the signed-in user live.
 //
 // - The access token (JWT) stays only in memory, in the variable below. It is
-//   lost when the page reloads, and that is fine: it lives for one hour only.
+//   lost when the page reloads, and that is fine: it lives for 15 minutes only.
 // - The refresh token goes to localStorage, so a reload does not sign the user
 //   out: the app exchanges it for a new pair of tokens (POST /api/auth/refresh).
 //

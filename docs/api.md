@@ -174,7 +174,7 @@ curl -X PUT http://localhost:5297/api/documents/<id>/file \
 
 ### Sessions
 
-- The JWT lives for 60 minutes. The refresh token lives for 7 days, works only once (each use returns a new one) and is stored only as a SHA-256 hash.
+- The JWT lives for 15 minutes. The refresh token lives for 7 days, works only once (each use returns a new one) and is stored only as a SHA-256 hash.
 - Logout revokes only the refresh token that was sent; the other sessions stay active. It always answers `204`, so it does not tell whether a token exists.
 - A password change revokes every refresh token of the user and makes every older JWT stop working.
 - A used refresh token that comes back is treated as stolen: every session of the user ends (all refresh tokens and all JWTs), and the answer is `401 INVALID_REFRESH_TOKEN`. This alarm does not fire within 10 seconds after the token was used (two tabs or a retry), for an expired token, or a second time for the same token.
