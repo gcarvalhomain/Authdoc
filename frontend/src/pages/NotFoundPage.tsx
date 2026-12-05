@@ -1,9 +1,11 @@
 import { Link } from 'react-router'
 import EmptyState from '../shared/ui/EmptyState.tsx'
 import PageLayout from '../shared/ui/PageLayout.tsx'
+import { usePageTitle } from '../shared/ui/usePageTitle.ts'
 import '../shared/ui/Button.css'
 
 function NotFoundPage() {
+  usePageTitle('Page not found')
   return (
     <PageLayout>
       <EmptyState

@@ -13,6 +13,7 @@ import Button from '../../shared/ui/Button.tsx'
 import Card from '../../shared/ui/Card.tsx'
 import Input from '../../shared/ui/Input.tsx'
 import PageLayout from '../../shared/ui/PageLayout.tsx'
+import { usePageTitle } from '../../shared/ui/usePageTitle.ts'
 import MicrosoftSignInButton from './MicrosoftSignInButton.tsx'
 import './AuthPage.css'
 
@@ -32,6 +33,7 @@ const fieldByCode: FieldByCode<RegisterField> = {
 }
 
 function RegisterPage() {
+  usePageTitle('Create account')
   const navigate = useNavigate()
   const { auth } = useAuth()
   const [name, setName] = useState('')

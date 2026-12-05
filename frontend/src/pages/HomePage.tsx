@@ -7,6 +7,7 @@ import { useDocumentSummary } from '../features/documents/useDocumentSummary.ts'
 import Badge from '../shared/ui/Badge.tsx'
 import Card from '../shared/ui/Card.tsx'
 import PageLayout from '../shared/ui/PageLayout.tsx'
+import { usePageTitle } from '../shared/ui/usePageTitle.ts'
 import '../shared/ui/Button.css'
 import { isReturningUser, markHomeSeen } from './welcome.ts'
 import './HomePage.css'
@@ -25,6 +26,7 @@ const previewDocuments: PreviewDocument[] = [
 ]
 
 function HomePage() {
+  usePageTitle()
   const { auth } = useAuth()
 
   if (auth.status === 'signedIn') {

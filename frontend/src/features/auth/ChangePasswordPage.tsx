@@ -13,6 +13,7 @@ import Button from '../../shared/ui/Button.tsx'
 import Card from '../../shared/ui/Card.tsx'
 import Input from '../../shared/ui/Input.tsx'
 import PageLayout from '../../shared/ui/PageLayout.tsx'
+import { usePageTitle } from '../../shared/ui/usePageTitle.ts'
 import './AuthPage.css'
 
 type PasswordField = 'currentPassword' | 'newPassword' | 'confirmationPassword'
@@ -33,6 +34,7 @@ const fieldByCode: FieldByCode<PasswordField> = {
 export type PasswordChangedState = { passwordChanged: true }
 
 function ChangePasswordPage() {
+  usePageTitle('Change password')
   const navigate = useNavigate()
   const { signOut } = useAuth()
   const [currentPassword, setCurrentPassword] = useState('')

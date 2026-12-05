@@ -5,6 +5,7 @@ import { getErrorMessage } from '../../shared/errors/errorMessages.ts'
 import type { UserResponse } from '../../api/types.ts'
 import Alert from '../../shared/ui/Alert.tsx'
 import PageLayout from '../../shared/ui/PageLayout.tsx'
+import { usePageTitle } from '../../shared/ui/usePageTitle.ts'
 import Spinner from '../../shared/ui/Spinner.tsx'
 import type { PasswordSetState } from './SetPasswordPage.tsx'
 import '../../shared/ui/Button.css'
@@ -24,6 +25,7 @@ function readPasswordSet(state: unknown): boolean {
 }
 
 function AccountPage() {
+  usePageTitle('My account')
   const location = useLocation()
   const passwordSet = readPasswordSet(location.state)
   const [user, setUser] = useState<UserResponse | null>(null)

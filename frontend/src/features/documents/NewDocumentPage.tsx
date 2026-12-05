@@ -2,6 +2,7 @@ import { useLocation, useNavigate } from 'react-router'
 import { createDocument, documentsPageSize, listDocuments } from './api.ts'
 import type { DocumentRequest } from '../../api/types.ts'
 import PageLayout from '../../shared/ui/PageLayout.tsx'
+import { usePageTitle } from '../../shared/ui/usePageTitle.ts'
 import DocumentForm from './DocumentForm.tsx'
 import {
   emptyDocumentValues,
@@ -10,6 +11,7 @@ import {
 } from './documentHelpers.ts'
 
 function NewDocumentPage() {
+  usePageTitle('Add document')
   const navigate = useNavigate()
   const location = useLocation()
   const returnTo = readReturnTo(location.state)

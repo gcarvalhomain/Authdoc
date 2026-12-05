@@ -12,6 +12,7 @@ import Button from '../../shared/ui/Button.tsx'
 import Card from '../../shared/ui/Card.tsx'
 import Input from '../../shared/ui/Input.tsx'
 import PageLayout from '../../shared/ui/PageLayout.tsx'
+import { usePageTitle } from '../../shared/ui/usePageTitle.ts'
 import './AuthPage.css'
 
 type PasswordField = 'newPassword' | 'confirmationPassword'
@@ -32,6 +33,7 @@ export type PasswordSetState = { passwordSet: true }
 // in: a work or school account stops working when the person leaves the organization,
 // and then the email and this password still open the documents.
 function SetPasswordPage() {
+  usePageTitle('Set a password')
   const navigate = useNavigate()
   const [newPassword, setNewPassword] = useState('')
   const [confirmationPassword, setConfirmationPassword] = useState('')
