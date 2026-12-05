@@ -53,6 +53,18 @@ public static class ApiTestHelpers
         return (await response.Content.ReadFromJsonAsync<DocumentResponse>())!;
     }
 
+    // Uploads a small PDF to the document and returns its path in the file storage.
+    public static async Task<string> UploadFileAsync(this HttpClient client, UserResponse owner, DocumentResponse document)
+    {
+        var file = new ByteArrayContent(System.Text.Encoding.ASCII.GetBytes("%PDF-1.7\nfake test pdf"));
+        file.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
+        var response = await client.PutAsync($"/api/documents/{document.Id}/file",
+            new MultipartFormDataContent { { file, "file", "scan.pdf" } });
+        response.EnsureSuccessStatusCode();
+
+        return $"{owner.Id}/{document.Id}";
+    }
+
     public static async Task<UserResponse> RegisterUserAsync(this HttpClient adminClient, string email, string password = "senha123")
     {
         var response = await adminClient.PostAsJsonAsync("/api/auth/register", new
