@@ -182,19 +182,19 @@ dotnet test
 | Unit | Email validation, the admin seed, and the rules of `AuthService` (too long passwords, logout, a refresh token used twice at the same time, reuse detection), `UserService` (last admin, role change, deletion) and `DocumentService` (each operation reaches only the owner's documents) |
 | Integration | The whole API over HTTP with `WebApplicationFactory`: sign-up, sign-in, refresh, logout, password change, users, documents (including `404` for another user's document), pagination, rate limiting and error codes |
 
-The tests use an in-memory database and their own settings, so they need neither SQL Server nor User Secrets. The frontend has no automated tests yet; `npm run lint` and `npm run build` check it.
+The tests use an in-memory database and their own settings, so they need neither SQL Server nor User Secrets. The frontend has its own unit tests (Vitest): run `npm test` in `frontend/` (see [Frontend](frontend.md#running)).
 
 ## CI/CD
 
 The pipeline (`azure-pipelines.yml`) runs on every change to `main`:
 
-1. Installs, lints and builds the frontend with Node.js 24, then copies `frontend/dist` to `Authdoc/wwwroot`
+1. Installs, lints, tests and builds the frontend with Node.js 24, then copies `frontend/dist` to `Authdoc/wwwroot`
 2. Restores and builds the API in `Release`
-3. Runs the tests; a failed test stops the pipeline
+3. Runs the API tests; a failed test stops the pipeline
 4. Publishes the API, with the frontend in `wwwroot`, as the `drop` artifact
 5. Deploys to Azure App Service, only when `deployEnabled` is `'true'`
 
-The deploy is on, so every merge to `main` goes to production. A frontend lint or build error, or a failed test, stops the pipeline before the deploy.
+The deploy is on, so every merge to `main` goes to production. A frontend lint or build error, or a failed test of the frontend or the API, stops the pipeline before the deploy.
 
 ### Frontend in production
 

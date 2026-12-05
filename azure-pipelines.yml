@@ -24,6 +24,10 @@ steps:
   displayName: 'Frontend: lint'
   workingDirectory: frontend
 
+- script: npm test
+  displayName: 'Frontend: test'
+  workingDirectory: frontend
+
 - script: npm run build
   displayName: 'Frontend: build'
   workingDirectory: frontend
