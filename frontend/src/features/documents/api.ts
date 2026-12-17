@@ -7,6 +7,7 @@ import type {
   DocumentTypesResponse,
   PagedResponse,
 } from '../../api/types.ts'
+import type { DocumentSort } from './documentHelpers.ts'
 
 // One function per call of /api/documents, like features/auth/api.ts does for /api/auth.
 // Every route here needs a signed-in user, so all of them use authRequest.
@@ -17,18 +18,37 @@ export const documentsPageSize = 10
 // The statuses of the "Needs attention" view of the list.
 export const attentionStatuses: DocumentStatus[] = ['Expired', 'ExpiringSoon']
 
-// One page of the documents of the signed-in user, the oldest first.
-// With statuses, only the documents with one of them, the earliest expiry date first.
-export function listDocuments(
-  page: number,
-  pageSize: number,
-  statuses: DocumentStatus[] = [],
-): Promise<PagedResponse<DocumentResponse>> {
+export type ListDocumentsOptions = {
+  page: number
+  pageSize: number
+  // Only the documents with one of these statuses. Empty means all of them.
+  statuses?: DocumentStatus[]
+  // Text to find in the name, the number or the description. Empty means no search.
+  search?: string
+  // Null means the default order of the API: the oldest first, or the earliest
+  // expiry date first when there are statuses.
+  sort?: DocumentSort | null
+}
+
+// One page of the documents of the signed-in user.
+export function listDocuments({
+  page,
+  pageSize,
+  statuses = [],
+  search = '',
+  sort = null,
+}: ListDocumentsOptions): Promise<PagedResponse<DocumentResponse>> {
   // URLSearchParams builds "page=2&pageSize=10" and escapes the values.
   const query = new URLSearchParams({ page: String(page), pageSize: String(pageSize) })
   // The API reads a repeated value as a list: "status=Expired&status=ExpiringSoon".
   for (const status of statuses) {
     query.append('status', status)
+  }
+  if (search) {
+    query.set('search', search)
+  }
+  if (sort) {
+    query.set('sort', sort)
   }
   return authRequest<PagedResponse<DocumentResponse>>(`/documents?${query}`)
 }

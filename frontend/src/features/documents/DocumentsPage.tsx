@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
 import { ApiError } from '../../api/client.ts'
 import {
@@ -21,7 +21,9 @@ import Badge from '../../shared/ui/Badge.tsx'
 import Button from '../../shared/ui/Button.tsx'
 import Card from '../../shared/ui/Card.tsx'
 import EmptyState from '../../shared/ui/EmptyState.tsx'
+import Input from '../../shared/ui/Input.tsx'
 import PageLayout from '../../shared/ui/PageLayout.tsx'
+import Select from '../../shared/ui/Select.tsx'
 import { usePageTitle } from '../../shared/ui/usePageTitle.ts'
 import Spinner from '../../shared/ui/Spinner.tsx'
 import '../../shared/ui/Button.css'
@@ -31,11 +33,18 @@ import {
   attentionListPath,
   describeDocument,
   formatFileSize,
+  listParams,
   readMessage,
   readPage,
+  readSearch,
+  readSort,
+  searchMaxLength,
+  sortOptions,
   statusBadge,
   type DocumentFormState,
+  type DocumentSort,
   type DocumentsListState,
+  type ListView,
 } from './documentHelpers.ts'
 import './DocumentsPage.css'
 
@@ -46,8 +55,8 @@ function formatDateOnly(value: string): string {
   return new Date(value).toLocaleDateString('en-US', { dateStyle: 'medium', timeZone: 'UTC' })
 }
 
-// What one request asked for: the page, the view and the attempt.
-type ListRequest = { page: number; isAttention: boolean; attempt: number }
+// What one request asked for: the page, the view, the search, the order and the attempt.
+type ListRequest = ListView & { attempt: number }
 
 // The answer of one request, with the request it belongs to.
 type ListResult = ListRequest &
@@ -67,6 +76,10 @@ function DocumentsPage() {
   // ?filter=attention: only the expired and expiring soon documents.
   // Any other value shows all of them, like a wrong ?page shows page 1.
   const isAttention = searchParams.get('filter') === attentionFilter
+  // ?q=passport: only the documents with this text in the name, number or description.
+  const search = readSearch(searchParams.get('q'))
+  // ?sort=name: the order of the list. Null is the default order of the API.
+  const sort = readSort(searchParams.get('sort'))
   usePageTitle(isAttention ? 'Needs attention' : 'My documents')
 
   // The form sends a message here after a save, like "Document added.".
@@ -81,13 +94,19 @@ function DocumentsPage() {
   const [attempt, setAttempt] = useState(0)
   const [result, setResult] = useState<ListResult | null>(null)
 
-  // [page, isAttention, attempt]: the effect runs again when the page or the view
+  // The effect runs again when the page, the view, the search or the order
   // in the address changes, or when the user clicks "Try again".
   useEffect(() => {
     // If the address changes before the answer arrives, ignore the old answer.
     let ignore = false
-    const request: ListRequest = { page, isAttention, attempt }
-    listDocuments(page, documentsPageSize, isAttention ? attentionStatuses : [])
+    const request: ListRequest = { page, isAttention, search, sort, attempt }
+    listDocuments({
+      page,
+      pageSize: documentsPageSize,
+      statuses: isAttention ? attentionStatuses : [],
+      search,
+      sort,
+    })
       .then((data) => {
         if (!ignore) {
           setResult({ ...request, status: 'loaded', data })
@@ -102,7 +121,7 @@ function DocumentsPage() {
     return () => {
       ignore = true
     }
-  }, [page, isAttention, attempt])
+  }, [page, isAttention, search, sort, attempt])
 
   // The counts for the line "1 expired and 2 expiring soon. Show them", only in the
   // view of all the documents. It loads again with the list (attempt), so a delete
@@ -170,18 +189,21 @@ function DocumentsPage() {
     // A question or an error of the old page does not belong to the new one.
     setConfirmingId(null)
     setDeleteError(null)
-    // The view stays the same. Page 1 is the default, so the address stays clean:
-    // /documents, or /documents?filter=attention.
-    const params: Record<string, string> = {}
-    if (isAttention) {
-      params.filter = attentionFilter
-    }
-    if (newPage !== 1) {
-      params.page = String(newPage)
-    }
+    // The view, the search and the order stay the same.
     // replace + state: after a delete, the message goes with the address,
     // and the Back button does not show the deleted document again.
-    setSearchParams(params, state && { replace: true, state })
+    setSearchParams(
+      listParams({ page: newPage, isAttention, search, sort }),
+      state && { replace: true, state },
+    )
+  }
+
+  // A new search or order starts again at page 1: the old page number
+  // belongs to another list.
+  function changeList(newSearch: string, newSort: DocumentSort | null) {
+    setConfirmingId(null)
+    setDeleteError(null)
+    setSearchParams(listParams({ page: 1, isAttention, search: newSearch, sort: newSort }))
   }
 
   async function handleDelete(document: DocumentResponse, itemsOnPage: number) {
@@ -222,7 +244,11 @@ function DocumentsPage() {
   // A result of another page, view or attempt is old: the answer for this one
   // is on its way. So "loading" is not a separate state: it is "no current result".
   const current =
-    result?.page === page && result.isAttention === isAttention && result.attempt === attempt
+    result?.page === page &&
+    result.isAttention === isAttention &&
+    result.search === search &&
+    result.sort === sort &&
+    result.attempt === attempt
       ? result
       : null
 
@@ -255,6 +281,16 @@ function DocumentsPage() {
         </p>
       )}
 
+      {/* key: a new search in the address (Back button, "Clear search") puts its
+          text back in the box, because React builds the toolbar again. */}
+      <DocumentsToolbar
+        key={search}
+        search={search}
+        sort={sort}
+        onSearch={(newSearch) => changeList(newSearch, sort)}
+        onSortChange={(newSort) => changeList(search, newSort)}
+      />
+
       {message && !deleteError && <Alert variant="success">{message}</Alert>}
       {deleteError && <Alert variant="error">{deleteError}</Alert>}
 
@@ -275,6 +311,8 @@ function DocumentsPage() {
         <DocumentsList
           data={current.data}
           isAttention={isAttention}
+          search={search}
+          onClearSearch={() => changeList('', sort)}
           countries={countries}
           formState={formState}
           onPageChange={goToPage}
@@ -291,6 +329,48 @@ function DocumentsPage() {
   )
 }
 
+type DocumentsToolbarProps = {
+  search: string
+  sort: DocumentSort | null
+  onSearch: (search: string) => void
+  onSortChange: (sort: DocumentSort | null) => void
+}
+
+// The search box and the order of the list. The text goes to the address only on
+// Enter or "Search", so the list does not load again for every key.
+function DocumentsToolbar({ search, sort, onSearch, onSortChange }: DocumentsToolbarProps) {
+  const [text, setText] = useState(search)
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    onSearch(readSearch(text))
+  }
+
+  return (
+    <div className="documents-toolbar">
+      <form className="documents-search" role="search" onSubmit={handleSubmit}>
+        <Input
+          label="Search"
+          name="search"
+          value={text}
+          onChange={setText}
+          maxLength={searchMaxLength}
+          hint="Name, number or description."
+        />
+        <Button type="submit">Search</Button>
+      </form>
+      <Select
+        label="Sort by"
+        name="sort"
+        value={sort ?? ''}
+        onChange={(value) => onSortChange(readSort(value))}
+        options={sortOptions}
+        placeholder="Default order"
+      />
+    </div>
+  )
+}
+
 type DeleteState = {
   confirmingId: string | null
   deletingId: string | null
@@ -300,6 +380,9 @@ type DocumentsListProps = {
   data: PagedResponse<DocumentResponse>
   // True in the "Needs attention" view, which has its own empty message.
   isAttention: boolean
+  // The search of the list. A search with no result has its own message too.
+  search: string
+  onClearSearch: () => void
   countries: CountryOption[] | null
   formState: DocumentFormState
   onPageChange: (page: number) => void
@@ -314,6 +397,8 @@ type DocumentsListProps = {
 function DocumentsList({
   data,
   isAttention,
+  search,
+  onClearSearch,
   countries,
   formState,
   onPageChange,
@@ -322,6 +407,21 @@ function DocumentsList({
   onCancelDelete,
   onConfirmDelete,
 }: DocumentsListProps) {
+  // No document has the searched text. The user may have documents, so the
+  // message is not "no documents yet".
+  if (data.totalCount === 0 && search) {
+    return (
+      <div className="documents-empty">
+        <EmptyState
+          title={`No documents match "${search}"`}
+          action={<Button onClick={onClearSearch}>Clear search</Button>}
+        >
+          Try another name, number or description.
+        </EmptyState>
+      </div>
+    )
+  }
+
   // No document needs attention, for example after the last one was updated or deleted.
   if (data.totalCount === 0 && isAttention) {
     return (

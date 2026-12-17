@@ -24,7 +24,7 @@ function NewDocumentPage() {
     // last page. A list with 1 item per page tells how many documents exist.
     let target = '/documents'
     try {
-      const { totalCount } = await listDocuments(1, 1)
+      const { totalCount } = await listDocuments({ page: 1, pageSize: 1 })
       const lastPage = Math.ceil(totalCount / documentsPageSize)
       if (lastPage > 1) {
         target = `/documents?page=${lastPage}`

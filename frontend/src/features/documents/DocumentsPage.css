@@ -157,6 +157,31 @@
   margin: 0;
 }
 
+/* The search box with its button, and the order of the list. On a wider
+   screen they share one line; the fields keep their bottom margin. */
+.documents-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0 var(--space-16);
+}
+
+.documents-search {
+  display: flex;
+  flex: 1 1 18rem;
+  align-items: flex-start;
+  gap: var(--space-8);
+}
+
+.documents-search .field {
+  flex: 1;
+}
+
+/* The button lines up with the box, under the label. */
+.documents-search .button {
+  margin-top: calc(var(--size-small) * 1.5 + var(--space-4));
+}
+
 /* What the "Needs attention" view shows, and the way back to all the documents. */
 .documents-view-text {
   margin: 0 0 var(--space-16);

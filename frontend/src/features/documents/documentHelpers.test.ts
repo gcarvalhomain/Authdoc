@@ -6,12 +6,16 @@ import {
   daysLeftText,
   emptyDocumentValues,
   formatFileSize,
+  listParams,
   normalizeDocumentNumber,
   numberHint,
   numberMatchesType,
   readMessage,
   readPage,
   readReturnTo,
+  readSearch,
+  readSort,
+  sortOptions,
   statusBadge,
   toDocumentRequest,
 } from './documentHelpers.ts'
@@ -52,6 +56,49 @@ describe('readPage', () => {
 
   it.each([null, '', 'abc', '0', '-1', '2.5'])('turns %j into page 1', (value) => {
     expect(readPage(value)).toBe(1)
+  })
+})
+
+describe('readSearch', () => {
+  it('trims the text of ?q=', () => {
+    expect(readSearch('  passport ')).toBe('passport')
+  })
+
+  it.each([null, '', '   '])('turns %j into no search', (value) => {
+    expect(readSearch(value)).toBe('')
+  })
+
+  it('keeps at most 100 characters, the limit of the API', () => {
+    expect(readSearch('a'.repeat(150))).toHaveLength(100)
+  })
+})
+
+describe('readSort', () => {
+  it.each(['created', 'newest', 'name', 'expiry'])('accepts %s', (value) => {
+    expect(readSort(value)).toBe(value)
+  })
+
+  it.each([null, '', 'oldest', 'NAME', 'name;'])('turns %j into the default order', (value) => {
+    expect(readSort(value)).toBeNull()
+  })
+
+  it('has a label for every order the API knows', () => {
+    expect(sortOptions.map((option) => option.value)).toEqual(['created', 'newest', 'name', 'expiry'])
+  })
+})
+
+describe('listParams', () => {
+  it('leaves out every default, so the address stays /documents', () => {
+    expect(listParams({ page: 1, isAttention: false, search: '', sort: null })).toEqual({})
+  })
+
+  it('keeps the view, the search, the order and the page', () => {
+    expect(listParams({ page: 2, isAttention: true, search: 'passport', sort: 'name' })).toEqual({
+      filter: 'attention',
+      q: 'passport',
+      sort: 'name',
+      page: '2',
+    })
   })
 })
 
