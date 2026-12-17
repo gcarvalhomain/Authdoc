@@ -101,6 +101,14 @@ public static class ApiTestHelpers
         return (await response.Content.ReadFromJsonAsync<UserResponse>())!;
     }
 
+    // A POST with the refresh token in the cookie, as a browser sends it. Refresh and logout read only the cookie.
+    public static Task<HttpResponseMessage> PostWithRefreshCookieAsync(this HttpClient client, string path, string refreshToken)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, path);
+        request.Headers.Add("Cookie", $"authdoc_refresh={Uri.EscapeDataString(refreshToken)}");
+        return client.SendAsync(request);
+    }
+
     // A session answer must not carry the refresh token in its JSON: only the HttpOnly cookie does.
     // Its expiry time stays, so a client knows how long the session lasts.
     public static async Task AssertNoRefreshTokenInJsonAsync(this HttpResponseMessage response)

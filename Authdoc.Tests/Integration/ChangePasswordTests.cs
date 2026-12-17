@@ -165,7 +165,7 @@ public class ChangePasswordTests : IClassFixture<AuthdocApiFactory>
         });
 
         // Act
-        var response = await client.PostAsJsonAsync("/api/auth/refresh", new { refreshToken });
+        var response = await client.PostWithRefreshCookieAsync("/api/auth/refresh", refreshToken);
 
         // Assert
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);

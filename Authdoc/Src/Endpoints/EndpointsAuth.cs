@@ -1,6 +1,5 @@
 using System;
 using System.Security.Claims;
-using System.Text.Json;
 using Authdoc.Application.DTOs;
 using Authdoc.Application.Services;
 using Authdoc.Models.Entities;
@@ -125,11 +124,10 @@ public static class EndpointsAuth
             .RequireAuthorization()
             .RequireRateLimiting("login");
 
-        // The refresh token comes from the cookie, or from the body for a client without cookies.
-        // The cookie wins: another tab may still send an older token in the body, and the cookie always has the newest.
+        // The refresh token comes only from the HttpOnly cookie. Any body is ignored.
         app.MapPost("/api/auth/refresh", async (HttpContext httpContext, IHostEnvironment environment, AuthService authService) =>
         {
-            var refreshToken = RefreshTokenCookie.Read(httpContext) ?? await ReadBodyRefreshTokenAsync(httpContext.Request);
+            var refreshToken = RefreshTokenCookie.Read(httpContext);
             if (string.IsNullOrWhiteSpace(refreshToken))
             {
                 return Results.BadRequest(ApiErrors.RefreshTokenRequired);
@@ -153,7 +151,7 @@ public static class EndpointsAuth
         // so it does not tell whether a token exists.
         app.MapPost("/api/auth/logout", async (HttpContext httpContext, IHostEnvironment environment, AuthService authService) =>
         {
-            var refreshToken = RefreshTokenCookie.Read(httpContext) ?? await ReadBodyRefreshTokenAsync(httpContext.Request);
+            var refreshToken = RefreshTokenCookie.Read(httpContext);
             if (string.IsNullOrWhiteSpace(refreshToken))
             {
                 return Results.BadRequest(ApiErrors.RefreshTokenRequired);
@@ -268,27 +266,6 @@ public static class EndpointsAuth
         }
 
         return null;
-    }
-
-    // The body is optional on refresh and logout, so it is read here and not bound as a parameter:
-    // a body parameter would make the route accept only JSON, and the web app sends no body at all.
-    // An unreadable JSON body is a bad request, as on every other route (GlobalExceptionHandler).
-    private static async Task<string?> ReadBodyRefreshTokenAsync(HttpRequest request)
-    {
-        if (!request.HasJsonContentType())
-        {
-            return null;
-        }
-
-        try
-        {
-            var body = await request.ReadFromJsonAsync<RefreshTokenRequest>();
-            return body?.RefreshToken;
-        }
-        catch (JsonException exception)
-        {
-            throw new BadHttpRequestException("The body is not valid JSON.", exception);
-        }
     }
 
     private static ErrorResponse? ValidateChangePassword(ChangePasswordRequest request)

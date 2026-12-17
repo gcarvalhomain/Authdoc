@@ -21,11 +21,11 @@ public class LogoutTests : IClassFixture<AuthdocApiFactory>
         var login = await client.LoginAsync(AuthdocApiFactory.AdminEmail, AuthdocApiFactory.AdminPassword);
 
         // Act
-        var response = await client.PostAsJsonAsync("/api/auth/logout", new { refreshToken = login.RefreshToken });
+        var response = await client.PostWithRefreshCookieAsync("/api/auth/logout", login.RefreshToken);
 
         // Assert
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        var refresh = await client.PostAsJsonAsync("/api/auth/refresh", new { refreshToken = login.RefreshToken });
+        var refresh = await client.PostWithRefreshCookieAsync("/api/auth/refresh", login.RefreshToken);
         Assert.Equal(HttpStatusCode.Unauthorized, refresh.StatusCode);
         var error = await refresh.Content.ReadFromJsonAsync<ErrorResponse>();
         Assert.Equal("INVALID_REFRESH_TOKEN", error!.Code);
@@ -38,7 +38,7 @@ public class LogoutTests : IClassFixture<AuthdocApiFactory>
         var client = _factory.CreateClient();
 
         // Act
-        var response = await client.PostAsJsonAsync("/api/auth/logout", new { refreshToken = "not-a-real-token" });
+        var response = await client.PostWithRefreshCookieAsync("/api/auth/logout", "not-a-real-token");
 
         // Assert
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
@@ -51,7 +51,7 @@ public class LogoutTests : IClassFixture<AuthdocApiFactory>
         var client = _factory.CreateClient();
 
         // Act
-        var response = await client.PostAsJsonAsync("/api/auth/logout", new { refreshToken = "  " });
+        var response = await client.PostAsync("/api/auth/logout", null);
 
         // Assert
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -68,10 +68,10 @@ public class LogoutTests : IClassFixture<AuthdocApiFactory>
         var phone = await client.LoginAsync(AuthdocApiFactory.AdminEmail, AuthdocApiFactory.AdminPassword);
 
         // Act
-        await client.PostAsJsonAsync("/api/auth/logout", new { refreshToken = laptop.RefreshToken });
+        await client.PostWithRefreshCookieAsync("/api/auth/logout", laptop.RefreshToken);
 
         // Assert
-        var refresh = await client.PostAsJsonAsync("/api/auth/refresh", new { refreshToken = phone.RefreshToken });
+        var refresh = await client.PostWithRefreshCookieAsync("/api/auth/refresh", phone.RefreshToken);
         Assert.Equal(HttpStatusCode.OK, refresh.StatusCode);
     }
 }

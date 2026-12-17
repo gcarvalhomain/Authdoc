@@ -66,7 +66,7 @@ public class DeleteAccountTests : IClassFixture<AuthdocApiFactory>
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         var meResponse = await client.GetAsync("/api/auth/me");
         Assert.Equal(HttpStatusCode.Unauthorized, meResponse.StatusCode);
-        var refreshResponse = await otherDevice.PostAsJsonAsync("/api/auth/refresh", new { refreshToken = otherLogin.RefreshToken });
+        var refreshResponse = await otherDevice.PostWithRefreshCookieAsync("/api/auth/refresh", otherLogin.RefreshToken);
         Assert.Equal(HttpStatusCode.Unauthorized, refreshResponse.StatusCode);
         var loginResponse = await otherDevice.PostAsJsonAsync("/api/auth/login", new { email, password = Password });
         Assert.Equal(HttpStatusCode.Unauthorized, loginResponse.StatusCode);
