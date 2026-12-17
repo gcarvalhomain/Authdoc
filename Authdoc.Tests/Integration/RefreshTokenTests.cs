@@ -45,11 +45,11 @@ public class RefreshTokenTests : IClassFixture<AuthdocApiFactory>
         var login = await client.LoginAsync(AuthdocApiFactory.AdminEmail, AuthdocApiFactory.AdminPassword);
 
         // Act
-        var response = await client.PostAsJsonAsync("/api/auth/refresh", new { refreshToken = login.RefreshToken });
+        var response = await client.PostWithRefreshCookieAsync("/api/auth/refresh", login.RefreshToken);
 
         // Assert
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var refreshed = await response.Content.ReadFromJsonAsync<LoginResponse>();
+        var refreshed = await response.ReadSessionAsync();
         Assert.False(string.IsNullOrWhiteSpace(refreshed!.Token));
         Assert.NotEqual(login.RefreshToken, refreshed.RefreshToken);
     }
@@ -63,10 +63,10 @@ public class RefreshTokenTests : IClassFixture<AuthdocApiFactory>
         await adminClient.RegisterUserAsync("refresh-used@gmail.com");
         var client = _factory.CreateClient();
         var login = await client.LoginAsync("refresh-used@gmail.com", "senha123");
-        await client.PostAsJsonAsync("/api/auth/refresh", new { refreshToken = login.RefreshToken });
+        await client.PostWithRefreshCookieAsync("/api/auth/refresh", login.RefreshToken);
 
         // Act
-        var response = await client.PostAsJsonAsync("/api/auth/refresh", new { refreshToken = login.RefreshToken });
+        var response = await client.PostWithRefreshCookieAsync("/api/auth/refresh", login.RefreshToken);
 
         // Assert
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
@@ -84,18 +84,18 @@ public class RefreshTokenTests : IClassFixture<AuthdocApiFactory>
         var otherDevice = await client.LoginAsync("refresh-reuse@gmail.com", "senha123");
         var stolen = await client.LoginAsync("refresh-reuse@gmail.com", "senha123");
         // The attacker uses the stolen token first and gets a new pair of tokens.
-        var attackerResponse = await client.PostAsJsonAsync("/api/auth/refresh", new { refreshToken = stolen.RefreshToken });
-        var attacker = (await attackerResponse.Content.ReadFromJsonAsync<LoginResponse>())!;
+        var attackerResponse = await client.PostWithRefreshCookieAsync("/api/auth/refresh", stolen.RefreshToken);
+        var attacker = await attackerResponse.ReadSessionAsync();
         await MoveRotationsBeforeGracePeriodAsync(attacker.User.Id);
 
         // Act
         // The real user sends the same token again, after the grace period.
-        var reuse = await client.PostAsJsonAsync("/api/auth/refresh", new { refreshToken = stolen.RefreshToken });
+        var reuse = await client.PostWithRefreshCookieAsync("/api/auth/refresh", stolen.RefreshToken);
 
         // Assert
         Assert.Equal(HttpStatusCode.Unauthorized, reuse.StatusCode);
-        var attackerRefresh = await client.PostAsJsonAsync("/api/auth/refresh", new { refreshToken = attacker.RefreshToken });
-        var otherDeviceRefresh = await client.PostAsJsonAsync("/api/auth/refresh", new { refreshToken = otherDevice.RefreshToken });
+        var attackerRefresh = await client.PostWithRefreshCookieAsync("/api/auth/refresh", attacker.RefreshToken);
+        var otherDeviceRefresh = await client.PostWithRefreshCookieAsync("/api/auth/refresh", otherDevice.RefreshToken);
         Assert.Equal(HttpStatusCode.Unauthorized, attackerRefresh.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, otherDeviceRefresh.StatusCode);
 
@@ -112,7 +112,7 @@ public class RefreshTokenTests : IClassFixture<AuthdocApiFactory>
         var client = _factory.CreateClient();
 
         // Act
-        var response = await client.PostAsJsonAsync("/api/auth/refresh", new { refreshToken = "not-a-real-token" });
+        var response = await client.PostWithRefreshCookieAsync("/api/auth/refresh", "not-a-real-token");
 
         // Assert
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
@@ -131,10 +131,10 @@ public class RefreshTokenTests : IClassFixture<AuthdocApiFactory>
         await adminClient.PatchAsJsonAsync($"/api/users/{user.Id}/role", new { role = "Admin" });
 
         // Act
-        var response = await userClient.PostAsJsonAsync("/api/auth/refresh", new { refreshToken = userLogin.RefreshToken });
+        var response = await userClient.PostWithRefreshCookieAsync("/api/auth/refresh", userLogin.RefreshToken);
 
         // Assert
-        var refreshed = await response.Content.ReadFromJsonAsync<LoginResponse>();
+        var refreshed = await response.ReadSessionAsync();
         Assert.Equal("User", userLogin.User.Role);
         Assert.Equal("Admin", refreshed!.User.Role);
     }

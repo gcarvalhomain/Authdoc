@@ -35,6 +35,36 @@ public class DeleteAccountTests : IClassFixture<AuthdocApiFactory>
     }
 
     [Fact]
+    public async Task DeleteMe_WithCorrectPassword_DeletesTheRefreshCookie()
+    {
+        // Arrange
+        var (client, _) = await _factory.CreateUserClientAsync("delete-me-cookie@example.com");
+
+        // Act
+        var response = await DeleteMeAsync(client, new { password = Password });
+
+        // Assert
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        var deleted = response.RefreshCookieHeader();
+        Assert.NotNull(deleted);
+        Assert.Contains("expires=Thu, 01 Jan 1970", deleted);
+    }
+
+    [Fact]
+    public async Task DeleteMe_WithWrongPassword_KeepsTheRefreshCookie()
+    {
+        // Arrange
+        var (client, _) = await _factory.CreateUserClientAsync("delete-me-cookie-kept@example.com");
+
+        // Act
+        var response = await DeleteMeAsync(client, new { password = "wrong-password" });
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Null(response.RefreshCookieHeader());
+    }
+
+    [Fact]
     public async Task DeleteMe_WithDocumentFiles_Returns204AndDeletesTheFiles()
     {
         // Arrange
@@ -66,7 +96,7 @@ public class DeleteAccountTests : IClassFixture<AuthdocApiFactory>
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         var meResponse = await client.GetAsync("/api/auth/me");
         Assert.Equal(HttpStatusCode.Unauthorized, meResponse.StatusCode);
-        var refreshResponse = await otherDevice.PostAsJsonAsync("/api/auth/refresh", new { refreshToken = otherLogin.RefreshToken });
+        var refreshResponse = await otherDevice.PostWithRefreshCookieAsync("/api/auth/refresh", otherLogin.RefreshToken);
         Assert.Equal(HttpStatusCode.Unauthorized, refreshResponse.StatusCode);
         var loginResponse = await otherDevice.PostAsJsonAsync("/api/auth/login", new { email, password = Password });
         Assert.Equal(HttpStatusCode.Unauthorized, loginResponse.StatusCode);

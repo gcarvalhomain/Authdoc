@@ -72,16 +72,16 @@ public class RateLimitTests : IClassFixture<RateLimitedApiFactory>
     {
         // Arrange
         var client = _factory.CreateClient();
-        var invalidRefresh = new { refreshToken = "invalid-token" };
+        const string invalidRefresh = "invalid-token";
 
         for (var attempt = 1; attempt <= 5; attempt++)
         {
-            var allowed = await client.PostAsJsonAsync("/api/auth/refresh", invalidRefresh);
+            var allowed = await client.PostWithRefreshCookieAsync("/api/auth/refresh", invalidRefresh);
             Assert.Equal(HttpStatusCode.Unauthorized, allowed.StatusCode);
         }
 
         // Act
-        var response = await client.PostAsJsonAsync("/api/auth/refresh", invalidRefresh);
+        var response = await client.PostWithRefreshCookieAsync("/api/auth/refresh", invalidRefresh);
 
         // Assert
         Assert.Equal(HttpStatusCode.TooManyRequests, response.StatusCode);
