@@ -49,7 +49,7 @@ public class RefreshTokenTests : IClassFixture<AuthdocApiFactory>
 
         // Assert
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var refreshed = await response.Content.ReadFromJsonAsync<LoginResponse>();
+        var refreshed = await response.ReadSessionAsync();
         Assert.False(string.IsNullOrWhiteSpace(refreshed!.Token));
         Assert.NotEqual(login.RefreshToken, refreshed.RefreshToken);
     }
@@ -85,7 +85,7 @@ public class RefreshTokenTests : IClassFixture<AuthdocApiFactory>
         var stolen = await client.LoginAsync("refresh-reuse@gmail.com", "senha123");
         // The attacker uses the stolen token first and gets a new pair of tokens.
         var attackerResponse = await client.PostAsJsonAsync("/api/auth/refresh", new { refreshToken = stolen.RefreshToken });
-        var attacker = (await attackerResponse.Content.ReadFromJsonAsync<LoginResponse>())!;
+        var attacker = await attackerResponse.ReadSessionAsync();
         await MoveRotationsBeforeGracePeriodAsync(attacker.User.Id);
 
         // Act
@@ -134,7 +134,7 @@ public class RefreshTokenTests : IClassFixture<AuthdocApiFactory>
         var response = await userClient.PostAsJsonAsync("/api/auth/refresh", new { refreshToken = userLogin.RefreshToken });
 
         // Assert
-        var refreshed = await response.Content.ReadFromJsonAsync<LoginResponse>();
+        var refreshed = await response.ReadSessionAsync();
         Assert.Equal("User", userLogin.User.Role);
         Assert.Equal("Admin", refreshed!.User.Role);
     }

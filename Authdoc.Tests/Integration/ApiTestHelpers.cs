@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Authdoc.Application.DTOs;
 
 namespace Authdoc.Tests.Integration;
@@ -11,7 +12,28 @@ public static class ApiTestHelpers
         var response = await client.PostAsJsonAsync("/api/auth/login", new { email, password });
         response.EnsureSuccessStatusCode();
 
-        return (await response.Content.ReadFromJsonAsync<LoginResponse>())!;
+        return await response.ReadSessionAsync();
+    }
+
+    // The session of a sign-in or refresh answer. The refresh token is not in the JSON,
+    // so it is read from the cookie the answer sets, as a browser would keep it.
+    public static async Task<LoginResponse> ReadSessionAsync(this HttpResponseMessage response)
+    {
+        var session = (await response.Content.ReadFromJsonAsync<LoginResponse>())!;
+        return session with { RefreshToken = response.RefreshCookieValue()! };
+    }
+
+    // The value of the refresh token cookie the response sets, or null when it sets none.
+    public static string? RefreshCookieValue(this HttpResponseMessage response)
+    {
+        var header = response.RefreshCookieHeader();
+        if (header is null)
+        {
+            return null;
+        }
+
+        var value = header["authdoc_refresh=".Length..].Split(';')[0];
+        return Uri.UnescapeDataString(value);
     }
 
     public static async Task<HttpClient> CreateAdminClientAsync(this AuthdocApiFactory factory)
@@ -77,6 +99,15 @@ public static class ApiTestHelpers
         response.EnsureSuccessStatusCode();
 
         return (await response.Content.ReadFromJsonAsync<UserResponse>())!;
+    }
+
+    // A session answer must not carry the refresh token in its JSON: only the HttpOnly cookie does.
+    // Its expiry time stays, so a client knows how long the session lasts.
+    public static async Task AssertNoRefreshTokenInJsonAsync(this HttpResponseMessage response)
+    {
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.False(json.RootElement.TryGetProperty("refreshToken", out _));
+        Assert.True(json.RootElement.TryGetProperty("refreshTokenExpiresAt", out _));
     }
 
     // The Set-Cookie header of the refresh token cookie, or null when the response has none.

@@ -152,7 +152,7 @@ public class MicrosoftSignInEndpointsTests : IClassFixture<AuthdocApiFactory>
 
         // Assert
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var session = await response.Content.ReadFromJsonAsync<LoginResponse>();
+        var session = await response.ReadSessionAsync();
         var signedIn = _factory.CreateClient();
         signedIn.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session!.Token);
         var me = await signedIn.GetFromJsonAsync<JsonElement>("/api/auth/me");
@@ -179,7 +179,7 @@ public class MicrosoftSignInEndpointsTests : IClassFixture<AuthdocApiFactory>
         Assert.Equal("ACCOUNT_LINK_REQUIRED", conflict.GetProperty("code").GetString());
         Assert.Equal("endpoint-link@outlook.com", conflict.GetProperty("email").GetString());
         Assert.Equal(HttpStatusCode.OK, link.StatusCode);
-        var session = await link.Content.ReadFromJsonAsync<LoginResponse>();
+        var session = await link.ReadSessionAsync();
         Assert.True(session!.User.MicrosoftConnected);
         Assert.True(session.User.HasPassword);
         link.AssertRefreshCookie(session.RefreshToken);
@@ -196,8 +196,22 @@ public class MicrosoftSignInEndpointsTests : IClassFixture<AuthdocApiFactory>
 
         // Assert
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var session = await response.Content.ReadFromJsonAsync<LoginResponse>();
+        var session = await response.ReadSessionAsync();
         response.AssertRefreshCookie(session!.RefreshToken);
+    }
+
+    [Fact]
+    public async Task FullFlow_NewIdentity_DoesNotReturnTheRefreshTokenInTheJson()
+    {
+        // Arrange
+        var target = await SignInAtMicrosoftAsync(PersonalIdentity("endpoint-json@outlook.com", "endpoint-object-json"));
+
+        // Act
+        var response = await _client.PostAsJsonAsync("/api/auth/microsoft/exchange", new { result = ResultOf(target) });
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        await response.AssertNoRefreshTokenInJsonAsync();
     }
 
     [Fact]

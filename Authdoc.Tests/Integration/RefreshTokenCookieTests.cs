@@ -6,8 +6,8 @@ using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace Authdoc.Tests.Integration;
 
-// The refresh token also travels in an HttpOnly cookie, so the web app does not need to keep it
-// where JavaScript can read it. The JSON body still has it, for the web app that does not use the cookie yet.
+// The refresh token travels only in an HttpOnly cookie, so JavaScript (and an XSS bug) can never read it.
+// The JSON answers do not have it.
 public class RefreshTokenCookieTests : IClassFixture<AuthdocApiFactory>
 {
     private const string Password = "Test-Cookie-Password-123";
@@ -37,7 +37,7 @@ public class RefreshTokenCookieTests : IClassFixture<AuthdocApiFactory>
         var browser = CreateBrowser();
         var response = await browser.PostAsJsonAsync("/api/auth/login", new { email, password = Password });
         response.EnsureSuccessStatusCode();
-        return (browser, (await response.Content.ReadFromJsonAsync<LoginResponse>())!);
+        return (browser, await response.ReadSessionAsync());
     }
 
     [Fact]
@@ -54,8 +54,25 @@ public class RefreshTokenCookieTests : IClassFixture<AuthdocApiFactory>
 
         // Assert
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var login = await response.Content.ReadFromJsonAsync<LoginResponse>();
+        var login = await response.ReadSessionAsync();
         response.AssertRefreshCookie(login!.RefreshToken);
+    }
+
+    [Fact]
+    public async Task Login_WithValidCredentials_DoesNotReturnTheRefreshTokenInTheJson()
+    {
+        // Arrange
+        var email = "cookie-login-json@example.com";
+        var adminClient = await _factory.CreateAdminClientAsync();
+        await adminClient.RegisterUserAsync(email, Password);
+        var browser = CreateBrowser();
+
+        // Act
+        var response = await browser.PostAsJsonAsync("/api/auth/login", new { email, password = Password });
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        await response.AssertNoRefreshTokenInJsonAsync();
     }
 
     [Fact]
@@ -84,9 +101,23 @@ public class RefreshTokenCookieTests : IClassFixture<AuthdocApiFactory>
 
         // Assert
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var renewed = await response.Content.ReadFromJsonAsync<LoginResponse>();
+        var renewed = await response.ReadSessionAsync();
         Assert.NotEqual(login.RefreshToken, renewed!.RefreshToken);
         response.AssertRefreshCookie(renewed.RefreshToken);
+    }
+
+    [Fact]
+    public async Task Refresh_WithOnlyTheCookie_DoesNotReturnTheRefreshTokenInTheJson()
+    {
+        // Arrange
+        var (browser, _) = await SignInAsync("cookie-refresh-json@example.com");
+
+        // Act
+        var response = await browser.PostAsync("/api/auth/refresh", null);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        await response.AssertNoRefreshTokenInJsonAsync();
     }
 
     [Fact]
