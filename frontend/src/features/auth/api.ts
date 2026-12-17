@@ -22,10 +22,8 @@ export function register(request: RegisterUserRequest): Promise<UserResponse> {
   return apiRequest<UserResponse>('/auth/register', { method: 'POST', body: request })
 }
 
-// Ends the session on the server: the API revokes this refresh token.
-export function logout(refreshToken: string): Promise<void> {
-  return apiRequest<void>('/auth/logout', { method: 'POST', body: { refreshToken } })
-}
+// Sign out (POST /api/auth/logout) is endSession in api/session.ts, because it
+// shares the lock of the refresh.
 
 // Changes the password of the signed-in user (204 No Content).
 // After it, the API ends every session of the user, this one too:
