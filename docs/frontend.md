@@ -121,15 +121,17 @@ The session code is in `frontend/src/api/session.ts` (the tokens) and `frontend/
 | Part | Where it lives | Why |
 |---|---|---|
 | Access token (JWT) | Only in memory | It lives for 15 minutes, so losing it on a reload is fine |
-| Refresh token | `localStorage` | After a reload, the app exchanges it for new tokens, so the user stays signed in |
+| Refresh token | The `authdoc_refresh` cookie (`HttpOnly`, path `/api/auth`), set by the API | No script can read it, so an XSS bug cannot steal it. The browser sends it by itself to refresh and logout |
+| Session flag | `localStorage` (`authdoc.hasSession`) | After a reload, it tells the app to try a refresh, so the user stays signed in. It is not a secret |
 | Signed-in user | `AuthContext` (React Context) | Every page reads it with `useAuth()` |
 
-- **Automatic refresh:** when a call gets `401 UNAUTHORIZED`, the app refreshes the tokens and sends the call once more. Only one refresh runs at a time, in all the tabs together, because the API accepts each refresh token only once: a Web Lock (`navigator.locks`) lets one tab refresh while the others wait, and a tab that waited reads the new token from `localStorage`.
-- **Session ended:** when the API rejects the refresh token, the app forgets the tokens and opens the sign-in page with "Your session has ended".
-- **Sign out:** the app forgets the tokens at once and calls `POST /api/auth/logout`. The other devices stay signed in.
+- **Automatic refresh:** when a call gets `401 UNAUTHORIZED`, the app refreshes the tokens and sends the call once more. Only one refresh runs at a time, in all the tabs together, because the API accepts each refresh token only once: a Web Lock (`navigator.locks`) lets one tab refresh while the others wait, and a tab that waited sends the new cookie. Refresh and logout send no body: the token is only in the cookie, and the app never reads `refreshToken` from the JSON.
+- **Session ended:** when the API rejects the refresh token (`401`), or the cookie is gone (`400 REFRESH_TOKEN_REQUIRED`), the app forgets the session and opens the sign-in page with "Your session has ended".
+- **Sign out:** the app forgets the session at once and calls `POST /api/auth/logout`, which revokes the token and deletes the cookie. The call takes the same Web Lock, so it waits for a refresh on its way and sends the newest cookie. The other devices stay signed in.
 - **Password change:** the API ends every session of the user, so the app signs out and asks for a new sign-in.
 - **Protected pages:** `RequireAuth` sends a user without a session to the sign-in page, and back to the same page after the sign-in.
-- **Known limitation:** any script on the page can read `localStorage`, so an XSS bug could steal the refresh token. A browser without Web Locks (or a page that is not https) refreshes without the lock, so two tabs that refresh together can sign one of them out. See [Security](security.md#known-limitations).
+- **Older versions:** they saved the refresh token in `localStorage` (`authdoc.refreshToken`). The app deletes that key when it loads, so a browser that had only that token signs in again once.
+- **Known limitation:** an XSS bug cannot steal the refresh token, but it can still call the API from the page while the page is open. A browser without Web Locks (or a page that is not https) refreshes without the lock, so two tabs that refresh together can sign one of them out. See [Security](security.md#known-limitations).
 
 ## Structure
 
