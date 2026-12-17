@@ -1,8 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { logout } from './api.ts'
 import {
-  clearSession,
-  getRefreshToken,
+  endSession,
+  hasSession,
   onSessionExpired,
   refreshSession,
   startSession,
@@ -16,15 +15,15 @@ type AuthProviderProps = {
 
 // Keeps the session of the app and gives it to every component through AuthContext.
 function AuthProvider({ children }: AuthProviderProps) {
-  // With a saved refresh token the app starts as 'loading' and tries to restore
-  // the session. Without one, there is nothing to restore.
+  // When this browser has a session, the app starts as 'loading' and tries to
+  // restore it. Without one, there is nothing to restore.
   const [auth, setAuth] = useState<AuthState>(() =>
-    getRefreshToken() ? { status: 'loading' } : { status: 'signedOut', sessionExpired: false },
+    hasSession() ? { status: 'loading' } : { status: 'signedOut', sessionExpired: false },
   )
 
-  // Runs once, when the app opens: exchanges the saved refresh token for new tokens.
+  // Runs once, when the app opens: exchanges the refresh token cookie for new tokens.
   useEffect(() => {
-    if (!getRefreshToken()) {
+    if (!hasSession()) {
       return
     }
 
@@ -65,16 +64,11 @@ function AuthProvider({ children }: AuthProviderProps) {
   }
 
   function signOut() {
-    const refreshToken = getRefreshToken()
-    clearSession()
-    setAuth({ status: 'signedOut', sessionExpired: false })
-
     // The user is signed out on this device at once, without waiting for the API.
-    // The call revokes the refresh token on the server. If it fails (no network),
-    // the token stops working on its own when it expires.
-    if (refreshToken) {
-      logout(refreshToken).catch(() => {})
-    }
+    // The logout call revokes the refresh token and deletes the cookie. If it fails
+    // (no network), the token stops working on its own when it expires.
+    endSession().catch(() => {})
+    setAuth({ status: 'signedOut', sessionExpired: false })
   }
 
   // React 19: a Context works as its own provider component.
