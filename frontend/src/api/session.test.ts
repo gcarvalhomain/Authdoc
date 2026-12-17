@@ -22,7 +22,7 @@ class FakeStorage {
   }
 }
 
-// The JSON of a refresh after Task 86 of the API: no refreshToken in it.
+// The JSON of a refresh, with no refreshToken in it (the API takes it out).
 function loginJson(token: string): LoginResponse {
   return {
     user: {
@@ -31,13 +31,13 @@ function loginJson(token: string): LoginResponse {
       email: 'ana@example.com',
       role: 'User',
       hasPassword: true,
-      hasMicrosoft: false,
+      microsoftConnected: false,
       createdAt: '2026-01-01T00:00:00Z',
       updatedAt: '2026-01-01T00:00:00Z',
     },
     token,
     expiresAt: '2026-01-01T00:15:00Z',
-  } as unknown as LoginResponse
+  }
 }
 
 function jsonResponse(status: number, body: unknown): Response {

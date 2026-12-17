@@ -24,12 +24,12 @@ export type UserResponse = {
 }
 
 // The answer of POST /api/auth/login and POST /api/auth/refresh.
+// The refresh token goes in the authdoc_refresh cookie (HttpOnly), so the web
+// app does not read it from the JSON.
 export type LoginResponse = {
   user: UserResponse
   token: string
   expiresAt: string
-  refreshToken: string
-  refreshTokenExpiresAt: string
 }
 
 export type DocumentResponse = {
@@ -159,10 +159,6 @@ export type MicrosoftExchangeRequest = {
 export type MicrosoftLinkRequest = {
   result: string
   password: string
-}
-
-export type RefreshTokenRequest = {
-  refreshToken: string
 }
 
 // Create and update of a document send the same fields, so one type is enough.
