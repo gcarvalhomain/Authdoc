@@ -185,7 +185,8 @@ public static class EndpointsAuth
 
         // The user deletes their own account: the user, their documents and files, and every session.
         // First the proof that the account is theirs, then the same delete that an admin uses.
-        app.MapDelete("/api/auth/me", async ([FromBody] DeleteAccountRequest request, ClaimsPrincipal currentUser, AuthService authService, UserService userService) =>
+        // The refresh cookie goes too, so the browser keeps nothing of the deleted account.
+        app.MapDelete("/api/auth/me", async ([FromBody] DeleteAccountRequest request, ClaimsPrincipal currentUser, HttpContext httpContext, IHostEnvironment environment, AuthService authService, UserService userService) =>
             {
                 var currentUserId = currentUser.FindFirst(ClaimTypes.NameIdentifier)?.Value;
                 if (!Guid.TryParse(currentUserId, out var userId))
@@ -217,6 +218,7 @@ public static class EndpointsAuth
                     return Results.Conflict(ApiErrors.LastAdmin);
                 }
 
+                RefreshTokenCookie.Delete(httpContext, environment);
                 return Results.NoContent();
             })
             .RequireAuthorization()

@@ -35,6 +35,36 @@ public class DeleteAccountTests : IClassFixture<AuthdocApiFactory>
     }
 
     [Fact]
+    public async Task DeleteMe_WithCorrectPassword_DeletesTheRefreshCookie()
+    {
+        // Arrange
+        var (client, _) = await _factory.CreateUserClientAsync("delete-me-cookie@example.com");
+
+        // Act
+        var response = await DeleteMeAsync(client, new { password = Password });
+
+        // Assert
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        var deleted = response.RefreshCookieHeader();
+        Assert.NotNull(deleted);
+        Assert.Contains("expires=Thu, 01 Jan 1970", deleted);
+    }
+
+    [Fact]
+    public async Task DeleteMe_WithWrongPassword_KeepsTheRefreshCookie()
+    {
+        // Arrange
+        var (client, _) = await _factory.CreateUserClientAsync("delete-me-cookie-kept@example.com");
+
+        // Act
+        var response = await DeleteMeAsync(client, new { password = "wrong-password" });
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Null(response.RefreshCookieHeader());
+    }
+
+    [Fact]
     public async Task DeleteMe_WithDocumentFiles_Returns204AndDeletesTheFiles()
     {
         // Arrange
