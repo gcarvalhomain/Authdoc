@@ -216,6 +216,63 @@ export function formatFileSize(bytes: number): string {
 export const attentionFilter = 'attention'
 export const attentionListPath = `/documents?filter=${attentionFilter}`
 
+// ---------- Search and order of the list ----------
+//
+// They live in the address too (?q=passport&sort=name), so a reload, the Back
+// button and a shared link keep them.
+
+// The orders that GET /api/documents knows (?sort=). Without one, the API uses its
+// default: the oldest first, or the earliest expiry first in "Needs attention".
+export type DocumentSort = 'created' | 'newest' | 'name' | 'expiry'
+
+export const sortOptions: { value: DocumentSort; label: string }[] = [
+  { value: 'created', label: 'Oldest first' },
+  { value: 'newest', label: 'Newest first' },
+  { value: 'name', label: 'Name (A to Z)' },
+  { value: 'expiry', label: 'Expiry date' },
+]
+
+// The API answers 400 SEARCH_TOO_LONG above this.
+export const searchMaxLength = 100
+
+// Reads the search text from the address (?q=). Blank means no search.
+export function readSearch(value: string | null): string {
+  return (value ?? '').trim().slice(0, searchMaxLength)
+}
+
+// Reads the order from the address (?sort=). Anything the API does not know means
+// the default order (null), so the API never gets a wrong value (400 SORT_INVALID).
+export function readSort(value: string | null): DocumentSort | null {
+  return sortOptions.find((option) => option.value === value)?.value ?? null
+}
+
+// What the list shows: the view, the search, the order and the page.
+export type ListView = {
+  page: number
+  isAttention: boolean
+  search: string
+  sort: DocumentSort | null
+}
+
+// The address of a list view, without the defaults, so it stays clean:
+// /documents, or /documents?q=passport&sort=name&page=2.
+export function listParams({ page, isAttention, search, sort }: ListView): Record<string, string> {
+  const params: Record<string, string> = {}
+  if (isAttention) {
+    params.filter = attentionFilter
+  }
+  if (search) {
+    params.q = search
+  }
+  if (sort) {
+    params.sort = sort
+  }
+  if (page !== 1) {
+    params.page = String(page)
+  }
+  return params
+}
+
 // Reads the page number from the address (?page=2).
 // A missing or wrong value ("abc", "0", "-1", "2.5") means page 1.
 export function readPage(value: string | null): number {

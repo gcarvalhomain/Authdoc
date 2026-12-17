@@ -87,7 +87,11 @@ function DocumentsPage() {
     // If the address changes before the answer arrives, ignore the old answer.
     let ignore = false
     const request: ListRequest = { page, isAttention, attempt }
-    listDocuments(page, documentsPageSize, isAttention ? attentionStatuses : [])
+    listDocuments({
+      page,
+      pageSize: documentsPageSize,
+      statuses: isAttention ? attentionStatuses : [],
+    })
       .then((data) => {
         if (!ignore) {
           setResult({ ...request, status: 'loaded', data })
