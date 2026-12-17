@@ -38,7 +38,7 @@ The routes are in `frontend/src/app/App.tsx`.
 | `/account/password` | Signed in | Change password. After it, the sign-in page opens with "Your password was changed" |
 | `/account/password/set` | Signed in | Set a first password, for an account made with Microsoft. After it, "My account" opens with "Your password was set"; the session goes on |
 | `/account/delete` | Signed in | Delete account: asks for the password (or the email, for an account without one), then deletes the account and opens the home page with "Your account was deleted" (see [Delete account](#delete-account)) |
-| `/documents` | Signed in | My documents: 10 per page, as cards with the validity status, and Edit and Delete in each card. `?filter=attention` shows only the documents that need attention |
+| `/documents` | Signed in | My documents: 10 per page, as cards with the validity status, and Edit and Delete in each card. A search box and a sort order above the cards. `?filter=attention` shows only the documents that need attention |
 | `/documents/new` | Signed in | Add a document |
 | `/documents/:id/edit` | Signed in | Edit a document |
 | any other | Public | Page not found |
@@ -72,6 +72,9 @@ The routes are in `frontend/src/app/App.tsx`.
 - Dates without a time (`issuedAt`, `expiresAt`) are shown in UTC. Read as local time, `"2026-11-01"` would show as Oct 31 in Brazil (UTC-3).
 - Delete asks inside the card ("Delete this document?") first. After it, the list loads again with "Document deleted."; when the last document of a page is deleted, the page before opens.
 - When some documents need attention, a compact amber line above the cards says so ("1 expired and 2 expiring soon.") with a **Show them** link. The counts come from `GET /api/documents/summary` and load again after a delete. When that call fails, the line is not shown.
+- **Search:** a box above the cards finds a text in the name, the number or the description (any case), on Enter or the **Search** button, not on every key. It goes to the address as `?q=` and to the API as `GET /api/documents?search=`. The box takes at most 100 characters, the limit of the API (`SEARCH_TOO_LONG`). A search with no result says "No documents match" with a **Clear search** button.
+- **Sort by:** Oldest first (`created`), Newest first (`newest`), Name (A to Z) (`name`) or Expiry date (`expiry`, the documents without one last). It changes the list at once, as `?sort=` in the address and in the API call. "Default order" sends no `sort`, so the API uses its own: the oldest first, or the earliest expiry first in "Needs attention". A `sort` the app does not know opens the default order, so the API never answers `SORT_INVALID`.
+- The search and the order are in the address with the view and the page (`/documents?q=passport&sort=name&page=2`), so a reload, the Back button and the pagination keep them. A new search or order opens page 1. The address leaves out the defaults, so it stays `/documents`.
 - **Show them** opens the "Needs attention" view, `/documents?filter=attention`, which calls `GET /api/documents?status=Expired&status=ExpiringSoon`: the most urgent first, with the title "Needs attention" and a **Show all documents** link. The filter is in the address with the page (`?filter=attention&page=2`), so a reload, the Back button and the pagination keep it. Any other `filter` value shows all the documents. With nothing left to show, the view says "Nothing needs attention".
 
 ### Add and edit
