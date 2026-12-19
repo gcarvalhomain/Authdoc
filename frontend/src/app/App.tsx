@@ -2,6 +2,7 @@ import { Route, Routes, useLocation } from 'react-router'
 import RequireAuth from '../features/auth/RequireAuth.tsx'
 import RequireAdmin from '../features/admin/RequireAdmin.tsx'
 import UsersPage from '../features/admin/UsersPage.tsx'
+import EditUserPage from '../features/admin/EditUserPage.tsx'
 import AccountPage from '../features/auth/AccountPage.tsx'
 import ChangePasswordPage from '../features/auth/ChangePasswordPage.tsx'
 import DeleteAccountPage from '../features/auth/DeleteAccountPage.tsx'
@@ -44,6 +45,7 @@ function App() {
           {/* The admin area: inside RequireAuth, and only for the Admin role. */}
           <Route element={<RequireAdmin />}>
             <Route path="/admin/users" element={<UsersPage />} />
+            <Route path="/admin/users/:id/edit" element={<EditUserPage />} />
           </Route>
         </Route>
         {/* "*" matches any address that no route above matched. */}

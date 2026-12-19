@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   otherRole,
   pageAfterDelete,
+  readUsersReturnTo,
   roleActionLabel,
   roleChangedMessage,
 } from './adminHelpers.ts'
@@ -39,4 +40,17 @@ describe('pageAfterDelete', () => {
   it('stays on page 1', () => {
     expect(pageAfterDelete(1, 1)).toBe(1)
   })
+})
+
+describe('readUsersReturnTo', () => {
+  it('goes back to the page of the list the edit came from', () => {
+    expect(readUsersReturnTo({ returnTo: '/admin/users?page=2' })).toBe('/admin/users?page=2')
+  })
+
+  it.each([null, undefined, {}, { returnTo: 'https://example.test' }, { returnTo: '/documents' }])(
+    'goes to the list for %j',
+    (state) => {
+      expect(readUsersReturnTo(state)).toBe('/admin/users')
+    },
+  )
 })
