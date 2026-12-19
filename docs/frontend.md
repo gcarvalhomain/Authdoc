@@ -41,6 +41,8 @@ The routes are in `frontend/src/app/App.tsx`.
 | `/documents` | Signed in | My documents: 10 per page, as cards with the validity status, and Edit and Delete in each card. A search box and a sort order above the cards. `?filter=attention` shows only the documents that need attention |
 | `/documents/new` | Signed in | Add a document |
 | `/documents/:id/edit` | Signed in | Edit a document |
+| `/admin/users` | Admin | Users: every account, 10 per page, with Edit, Make admin or Make user, and Delete (see [Admin area](#admin-area)) |
+| `/admin/users/:id/edit` | Admin | Edit the name and the email of a user |
 | any other | Public | Page not found |
 
 - **Tab title:** every page calls `usePageTitle` (`shared/ui/usePageTitle.ts`), so the browser tab shows the page and the app name, for example "My documents · Authdoc". The home page shows only "Authdoc".
@@ -97,6 +99,18 @@ The routes are in `frontend/src/app/App.tsx`.
 - After a save, the list opens with "Document added." or "Document updated.".
 - A document that does not exist or belongs to another user shows "This document does not exist or was deleted.".
 
+### Admin area
+
+Only the `Admin` role sees it. The API checks the role on every call (`403` for anybody else); the web app only hides the screens.
+
+- **Access:** the header shows a **Users** link only to an admin. `RequireAdmin` (`features/admin/RequireAdmin.tsx`) wraps the admin routes inside `RequireAuth`: a signed-in user who is not an admin gets "Page not found", so the app does not tell that the page exists, and the page makes no API call.
+- **The list** (`GET /api/users`): 10 per page, the oldest account first, with the page in the address (`/admin/users?page=2`) like My documents. Each user is a card with the name, the role badge, the email and the sign-up date. An address after the last page says "This page has no users" with **Go to page 1**.
+- **Your own card** has no buttons, only "This is you" and a link to My account: the API does not let an admin change their own role (`CANNOT_CHANGE_OWN_ROLE`) or delete themselves (`CANNOT_DELETE_OWN_USER`), and the own name and email change on My account.
+- **Make admin / Make user** calls `PATCH /api/users/{id}/role` at once, with no question, because it can be undone with the same button. The list loads again with "{name} is now an admin." (or "a user.").
+- **Delete** asks inside the card first ("Delete {name}, their documents and files? This cannot be undone."), then calls `DELETE /api/users/{id}`. The list loads again with "{name} was deleted."; when the last user of a page is deleted, the page before opens.
+- **Errors of an action** show above the cards with the message of the API, for example "User not found" when another admin deleted the user first, or "Cannot remove the last admin" (`LAST_ADMIN`). The next action clears them.
+- **Edit** (`/admin/users/:id/edit`) loads the user with `GET /api/users/{id}` and saves the name and the email with `PUT /api/users/{id}`. The errors show under their field (`NAME_REQUIRED`, `NAME_TOO_LONG`, `EMAIL_REQUIRED`, `EMAIL_INVALID`, `EMAIL_ALREADY_IN_USE`). Save and Cancel go back to the same page of the list; Save shows "{name} was updated.". The API trims the name and lowercases the email. The role is not on this form: it changes only through its own route.
+
 ### Sign in with Microsoft
 
 The rules and the protections live in the API (see [Security](security.md#sign-in-with-microsoft)); the web app only starts the flow and finishes it.
@@ -149,9 +163,11 @@ frontend/
     ├── api/                  # HTTP only: client.ts (apiRequest), session.ts (tokens), types.ts (the API DTOs)
     ├── features/             # One folder per feature: its API calls, pages, components and CSS
     │   ├── auth/             # Sign in, sign up, Sign in with Microsoft, account, password, and the session in React (AuthContext, AuthProvider, RequireAuth)
-    │   └── documents/        # List, add, edit and delete documents
+    │   ├── documents/        # List, add, edit and delete documents
+    │   └── admin/            # The admin area: the users list and the edit page, behind RequireAdmin
     ├── pages/                # Pages of no feature: Home, Not found, Error
     └── shared/
+        ├── navigation/       # listAddress.ts: the page number and the success message of a paged list
         ├── ui/               # Shared components: Alert, Badge, Button, Card, EmptyState, Input, PageLayout, Select, Spinner, TextArea; the usePageTitle hook
         └── errors/           # The text for each error code, and the field of a form that shows it
 ```
