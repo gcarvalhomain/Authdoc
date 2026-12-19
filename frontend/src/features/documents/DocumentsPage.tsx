@@ -34,8 +34,6 @@ import {
   describeDocument,
   formatFileSize,
   listParams,
-  readMessage,
-  readPage,
   readSearch,
   readSort,
   searchMaxLength,
@@ -46,6 +44,7 @@ import {
   type DocumentsListState,
   type ListView,
 } from './documentHelpers.ts'
+import { readMessage, readPage } from '../../shared/navigation/listAddress.ts'
 import './DocumentsPage.css'
 
 // Formats a date without a time, like "2026-11-15" (DateOnly in C#).

@@ -3,7 +3,7 @@ import { Link, useLocation, useSearchParams } from 'react-router'
 import { changeUserRole, deleteUser, listUsers } from './api.ts'
 import { otherRole, pageAfterDelete, roleActionLabel, roleChangedMessage } from './adminHelpers.ts'
 import { useAuth } from '../auth/AuthContext.ts'
-import { readMessage, readPage, type DocumentsListState } from '../documents/documentHelpers.ts'
+import { readMessage, readPage, type ListMessageState } from '../../shared/navigation/listAddress.ts'
 import { getErrorMessage } from '../../shared/errors/errorMessages.ts'
 import type { PagedResponse, UserResponse } from '../../api/types.ts'
 import Alert from '../../shared/ui/Alert.tsx'
@@ -18,8 +18,7 @@ import '../../shared/ui/Button.css'
 import './UsersPage.css'
 
 // The message that the edit page, a role change or a delete leaves for the list.
-// It has the same shape as the one of the documents list, so readMessage reads both.
-export type UsersListState = DocumentsListState
+export type UsersListState = ListMessageState
 
 function formatDate(value: string): string {
   return new Date(value).toLocaleDateString('en-US', { dateStyle: 'medium' })

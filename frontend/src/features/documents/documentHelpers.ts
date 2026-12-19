@@ -273,13 +273,6 @@ export function listParams({ page, isAttention, search, sort }: ListView): Recor
   return params
 }
 
-// Reads the page number from the address (?page=2).
-// A missing or wrong value ("abc", "0", "-1", "2.5") means page 1.
-export function readPage(value: string | null): number {
-  const page = Number(value)
-  return Number.isInteger(page) && page >= 1 ? page : 1
-}
-
 // What the list sends to the form: the address of the list page to go back to.
 export type DocumentFormState = { returnTo: string }
 
@@ -291,9 +284,4 @@ export type DocumentsListState = { message: string }
 export function readReturnTo(state: unknown): string {
   const returnTo = (state as Partial<DocumentFormState> | null)?.returnTo
   return typeof returnTo === 'string' && returnTo.startsWith('/documents') ? returnTo : '/documents'
-}
-
-export function readMessage(state: unknown): string | null {
-  const message = (state as Partial<DocumentsListState> | null)?.message
-  return typeof message === 'string' ? message : null
 }
