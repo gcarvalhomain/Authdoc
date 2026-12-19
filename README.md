@@ -29,7 +29,8 @@ It is a portfolio project, built to practice a complete and secure backend, a fr
 
 **Web app**
 
-- Sign-in (email and password, or Microsoft), sign-up, my account, change or set a password, and the pages to list, add, edit and delete documents
+- Sign-in (email and password, or Microsoft), sign-up, my account, change or set a password, delete my account, and the pages to list (with search and sort), add, edit and delete documents
+- An admin area to list, edit, promote and delete users, shown only to admins
 - The session survives a page reload and refreshes its token on its own
 - Expiry notices in the app: a "Needs attention" card on the Home page, and a line on the list that opens only the expired and expiring soon documents
 
@@ -136,6 +137,7 @@ The full list of routes, rules and error codes is in the [API reference](docs/ap
 ## Security highlights
 
 - Every request checks in the database that the user of the token still exists, with the same role and the same **security stamp**. So a deleted user, a changed role or a changed password blocks old tokens at once.
+- The refresh token travels only in an `HttpOnly`, `SameSite=Strict` cookie, never in the JSON, so JavaScript (and an XSS bug) cannot read it.
 - Refresh tokens are stored only as hashes and work only once, even with two requests at the same time. A used token that comes back ends every session of the user, because it means someone has a copy.
 - Sign in with Microsoft runs on the server (authorization code with PKCE and a client secret) and checks the signature, issuer, audience and nonce of the ID token. The account is tied to the Microsoft tenant and object id, never to the email alone, and an email that Microsoft did not verify never opens an existing account.
 - Every document query filters by the user id from the token, never from the request.
@@ -155,9 +157,11 @@ The details and the known limitations are in [Security](docs/security.md).
 - [x] Rate limiting per client IP behind the Azure proxy
 - [x] Production deploy on Azure (API and web app, one address)
 - [x] Sign in with Microsoft
-- [ ] Email confirmation
-- [ ] Admin area in the web app
 - [x] Expiry notifications in the app
+- [x] Delete your own account
+- [x] Search and sort in the documents list
+- [x] Refresh token only in an HttpOnly cookie
+- [x] Admin area in the web app
 
 ## How I use AI in this project
 
