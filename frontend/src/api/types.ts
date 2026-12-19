@@ -161,6 +161,18 @@ export type MicrosoftLinkRequest = {
   password: string
 }
 
+// What an admin changes with PUT /api/users/{id}. The role is not here:
+// only PATCH /api/users/{id}/role changes it.
+export type UpdateUserRequest = {
+  name: string
+  email: string
+}
+
+// The body of PATCH /api/users/{id}/role.
+export type UpdateUserRoleRequest = {
+  role: UserRole
+}
+
 // Create and update of a document send the same fields, so one type is enough.
 export type DocumentRequest = {
   country: string
