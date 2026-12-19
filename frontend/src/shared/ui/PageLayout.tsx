@@ -45,6 +45,12 @@ function PageLayout({ children }: PageLayoutProps) {
               <Link className="page-header-link" to="/documents">
                 Documents
               </Link>
+              {/* Only an admin sees the admin area. The API checks the role too. */}
+              {auth.user.role === 'Admin' && (
+                <Link className="page-header-link" to="/admin/users">
+                  Users
+                </Link>
+              )}
               <Link className="page-header-name" to="/account">
                 {auth.user.name}
               </Link>
